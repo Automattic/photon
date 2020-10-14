@@ -2,7 +2,7 @@
 
 define( 'PHOTON__ALLOW_QUERY_STRINGS', 1 );
 
-require dirname( __FILE__ ) . '/plugin.php';
+require_once dirname( __FILE__ ) . '/plugin.php';
 if ( file_exists( dirname( __FILE__ ) . '/../config.php' ) )
 	require dirname( __FILE__ ) . '/../config.php';
 else if ( file_exists( dirname( __FILE__ ) . '/config.php' ) )
@@ -118,6 +118,15 @@ function httpdie( $code = '404 Not Found', $message = 'Error: 404 Not Found' ) {
 }
 
 function fetch_raw_data( $url, $timeout = 10, $connect_timeout = 3, $max_redirs = 3, $fetch_from_origin_cdn = false ) {
+	$overridden_data = apply_filters( 'override_raw_data_fetch', null, $url );
+	if ( isset( $overridden_data ) ) {
+		if ( false === $overridden_data ) {
+			httpdie( '404 File Not Found', 'We cannot complete this request, remote data could not be fetched' );
+		}
+		$GLOBALS['raw_data'] = $overridden_data;
+		return true;
+	}
+
 	// reset image data since we redirect recursively
 	$GLOBALS['raw_data'] = '';
 	$GLOBALS['raw_data_size'] = 0;
