@@ -34,6 +34,7 @@ $photon_opencv_implemented_functions = array(
 	'crop'       => true,
 	'resize'     => true,
 	'fit'        => true,
+	'strip'      => true,
 );
 
 unset( $allowed_functions['q'] );

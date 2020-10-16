@@ -358,9 +358,8 @@ class Image_Processor {
 		// Use the fastest possible compression strategy
 		$this->image->setcompressionquality( 0 );
 
-		// cwebp ignores the PNG orientation exif data if GMagick generates it
-		if ( 'Gmagick' === get_class( $this->image ) &&
-			! $this->is_rotation_being_stripped( $strip ) &&
+		// cwebp ignores the PNG orientation exif data
+		if ( ! $this->is_rotation_being_stripped( $strip ) &&
 			$this->get_rotation_degrees_from_exif( $this->get_original_exif() ) ) {
 
 			$this->image->setimageformat( 'JPG' );
