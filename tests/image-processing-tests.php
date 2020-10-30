@@ -145,4 +145,21 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$this->assertImageDimensions( $data, 500, 750 );
 		$this->assertRotation( $data, 8 );
 	}
+
+	public function dataPercentageSignInSizeIsIgnored() {
+		return array(
+			array( 'foto777-titolo.jpg', array( 'w' => '50%' ), 50, 37 ),
+			array( 'foto777-titolo.jpg', array( 'h' => '50%' ), 66, 50 ),
+		);
+	}
+
+	/**
+	 * Ensures widths and heights such as 50% are intepreted as 50px
+	 *
+	 * @dataProvider dataPercentageSignInSizeIsIgnored
+	 */
+	public function testPercentageSignInSizeIsIgnored( $image, $params, $width, $height ) {
+		$data = $this->get_blogs_php_image( $image, $params );
+		$this->assertImageDimensions( $data, $width, $height );
+	}
 }

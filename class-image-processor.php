@@ -1046,10 +1046,7 @@ class Image_Processor {
 	}
 
 	public function set_width( $width ) {
-		if ( '%' == substr( $width, -1 ) )
-			$width = round( $this->image_width * abs( intval( $width ) ) / 100 );
-		else
-			$width = intval( $width );
+		$width = intval( $width );
 
 		$ratio = $this->image_width / $width;
 		if ( 0 == $ratio )
@@ -1078,10 +1075,7 @@ class Image_Processor {
 	}
 
 	public function set_height( $height ) {
-		if ( '%' === substr( $height, -1 ) )
-			$height = round( $this->image_height * abs( intval( $height ) ) / 100 );
-		else
-			$height = intval( $height );
+		$height = intval( $height );
 
 		$ratio = $this->image_height / $height;
 		if ( 0 == $ratio )
@@ -1155,8 +1149,6 @@ class Image_Processor {
 			case 'set_height' :
 			case 'set_width' :
 				$new_arguments = $arguments * $zoom;
-				if ( substr( $arguments, -1 ) == '%' )
-					$new_arguments .= '%';
 				break;
 			case 'fit' :
 			case 'resize' :
