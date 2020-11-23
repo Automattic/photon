@@ -143,7 +143,8 @@ abstract class PhotonBaseTestcase extends PHPUnit\Framework\TestCase {
 			$extra_headers .= '$_SERVER[' . var_export( $key, true ) . ']=' . var_export( $value, true ) . ';';
 		}
 
-		$data = shell_exec(
+		ob_start();
+		passthru(
 			'echo | php -B ' .
 			escapeshellarg(
 				"require_once '" . dirname( __DIR__ ) . '/plugin.php' . "';" .
@@ -153,10 +154,59 @@ abstract class PhotonBaseTestcase extends PHPUnit\Framework\TestCase {
 				'$_GET=' . $get_str . ';'
 			) .
 			' -F ' .
-			escapeshellarg( dirname( __DIR__ ) . '/index.php' )
+			escapeshellarg( dirname( __DIR__ ) . '/index.php' ),
+			$return
 		);
+		$data = ob_get_clean();
+
+		$this->assertEquals( 0, $return );
 
 		return $data;
+	}
+
+	protected function isPixelDark( $pixel ) {
+		// All channels are > 32
+		return 0 === ( $pixel & 0xe0e0e0 );
+	}
+
+	protected function calculateBlackBorders( $image_data ) {
+		$image = imagecreatefromstring( $image_data );
+		$width = imagesx( $image );
+		$height = imagesy( $image );
+
+		for ( $i = 0; $i < $height; $i++ ) {
+			for ( $j = 0; $j < $width && $this->isPixelDark( imagecolorat( $image, $j, $i ) ); $j++ );
+			if ( $j !== $width ) {
+				break;
+			}
+		}
+		$top = $i;
+
+		for ( $i = $height - 1; $i >= 0; $i-- ) {
+			for ( $j = 0; $j < $width && $this->isPixelDark( imagecolorat( $image, $j, $i ) ); $j++ );
+			if ( $j !== $width ) {
+				break;
+			}
+		}
+		$bottom = $height - 1 - $i;
+
+		for ( $j = 0; $j < $width; $j++ ) {
+			for ( $i = 0; $i < $height && $this->isPixelDark( imagecolorat( $image, $j, $i ) ); $i++ );
+			if ( $i !== $height ) {
+				break;
+			}
+		}
+		$left = $j;
+
+		for ( $j = $width - 1; $j >= 0; $j-- ) {
+			for ( $i = 0; $i < $height && $this->isPixelDark( imagecolorat( $image, $j, $i ) ); $i++ );
+			if ( $i !== $height ) {
+				break;
+			}
+		}
+		$right = $width - 1 - $j;
+
+		return array( $top, $bottom, $left, $right );
 	}
 
 }

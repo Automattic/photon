@@ -162,4 +162,24 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$data = $this->get_blogs_php_image( $image, $params );
 		$this->assertImageDimensions( $data, $width, $height );
 	}
+
+	public function dataBasicLetterboxing() {
+		return array(
+			array( 'foto777-titolo.jpg', array( 'lb' => '300,350' ), array( 62, 63, 0, 0 ) ),
+			array( 'foto777-titolo.jpg', array( 'lb' => '300,349' ), array( 62, 62, 0, 0 ) ),
+			array( 'foto777-titolo.jpg', array( 'lb' => '196,147' ), array( 0, 0, 0, 0 ) ),
+			array( 'kate-middleton-644.jpg', array( 'lb' => '300,1200' ), array( 382, 382, 0, 0 ) ),
+			array( 'kate-middleton-644.jpg', array( 'lb' => '600,350' ), array( 0, 0, 179, 180 ) ),
+		);
+	}
+
+	/** Tests the basic letterboxing functionality
+	 *
+	 * @dataProvider dataBasicLetterboxing
+	 */
+	public function testBasicLetterboxing( $image, $params, $expected_black_borders ) {
+		$data = $this->get_blogs_php_image( $image, $params );
+		$black_borders = $this->calculateBlackBorders( $data );
+		$this->assertEquals( $expected_black_borders , $black_borders );
+	}
 }
