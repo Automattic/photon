@@ -209,5 +209,20 @@ abstract class PhotonBaseTestcase extends PHPUnit\Framework\TestCase {
 		return array( $top, $bottom, $left, $right );
 	}
 
+	protected function getPNGChunks( $data ) {
+		// Assumes valid PNG
+		$chunks = array();
+		$offset = 8;
+		while ( $offset < strlen( $data ) ) {
+			$len = ord( $data[ $offset ] ) << 24
+				| ord( $data[ $offset + 1 ] ) << 16
+				| ord( $data[ $offset + 2 ] ) << 8
+				| ord( $data[ $offset + 3 ] );
+			$chunks[] = substr( $data, $offset + 4, 4 );
+			$offset += $len + 12;
+		}
+		return $chunks;
+	}
+
 }
 

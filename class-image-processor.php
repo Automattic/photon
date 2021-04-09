@@ -165,7 +165,15 @@ class Image_Processor {
 			return;
 		}
 
-		$cmd = $this->_OPTIPNG . " $flags $transformed >/dev/null 2>&1";
+		$cmd = $this->_OPTIPNG;
+
+		// optipng only supports `all`
+		if ( isset( $_GET['strip'] ) ) {
+			$cmd .= ' -strip all';
+		}
+
+		$cmd .= " $flags $transformed >/dev/null 2>&1";
+
 		exec( $cmd, $o, $e );
 
 		if ( $e == 0 && file_exists( $transformed ) ) {

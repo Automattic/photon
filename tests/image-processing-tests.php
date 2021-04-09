@@ -182,4 +182,27 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$black_borders = $this->calculateBlackBorders( $data );
 		$this->assertEquals( $expected_black_borders , $black_borders );
 	}
+
+	public function dataBadExifDataCanBeStrippedFromPNG() {
+		return array(
+			array( 'broken-exif.png', array( 'strip' => 'all' ) ),
+			array( 'broken-exif.png', array( 'strip' => 'all', 'w' => 100 ) ),
+			array( 'broken-exif.png', array( 'strip' => 'info' ) ),
+			array( 'broken-exif.png', array( 'strip' => 'info', 'w' => 100 ) ),
+			array( 'broken-exif.png', array( 'strip' => 'color' ) ),
+			array( 'broken-exif.png', array( 'strip' => 'color', 'w' => 100 ) ),
+		);
+	}
+
+	/** Tests that strip=all works with PNG files, including when they have
+	 * bad data. This only works with optipng
+	 *
+	 * @dataProvider dataBadExifDataCanBeStrippedFromPNG
+	 */
+	public function testBadExifDataCanBeStrippedFromPNG( $image, $params ) {
+		$data = $this->get_blogs_php_image( $image, $params );
+		$chunks = $this->getPNGChunks( $data );
+		$this->assertNotContains( 'eXIf', $chunks );
+	}
+
 }
