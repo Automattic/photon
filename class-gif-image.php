@@ -110,7 +110,11 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 			$this->img_effect = new Image_Effect( 'GD', 'image/gif' );
 			$this->gif = $gif_data;
 			$this->max_len = strlen( $gif_data );
-			if ( $this->max_len < 14 ) {
+			$memory_limit = $this->get_memory_limit();
+			// Reject images that are too small to be valid, as well as pessimistically reject images
+			// that will likely fatal by exceeding the memory limit before the request times out.
+			if ( ( $this->max_len < 14 )
+ 			  || ( false !== $memory_limit && memory_get_usage() + 4 * $this->max_len > $memory_limit ) ) {
 				$this->error_and_die( '400 Bad Request', 'unable to process the image data' );
 			}
 			$this->gif_header = $this->get_bytes(13);
@@ -153,6 +157,15 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 			}
 			$this->g_mode = $buffer_add;
 			$this->gif = '';
+		}
+
+		private function get_memory_limit() {
+			// Low effort regex, as there is no pragmatic way of getting the memory limit
+			if ( ! preg_match( '/^([0-9]+)([MG])$/', ini_get( 'memory_limit' ), $matches ) ) {
+				return false;
+			}
+			$multiplier = array( 'M' => 2**20, 'G' => 2**30 );
+			return ( (int) $matches[1] ) * $multiplier[ $matches[2] ];
 		}
 
 		private function parse_header() {

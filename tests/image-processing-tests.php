@@ -205,4 +205,25 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$this->assertNotContains( 'eXIf', $chunks );
 	}
 
+	public function dataLargeGifsAreRejectedAccordingToMemoryLimit() {
+		return array(
+			array( 'small.gif', array( 'w' => 127 ), 50 * 2**20, '512M', true ),
+			array( 'small.gif', array( 'w' => 127 ), 50 * 2**20, '128M', false ),
+			array( 'small.gif', array( 'w' => 127 ), 50 * 2**20, '-1', true ),
+		);
+	}
+
+	/**
+	 * Ensures gifs that are likely to fatal during processing are rejected early
+	 *
+	 * @dataProvider dataLargeGifsAreRejectedAccordingToMemoryLimit
+	 */
+	public function testLargeGifsAreRejectedAccordingToMemoryLimit( $image, $params, $num_appended_bytes, $mem_limit, $should_be_processed ) {
+		$data = $this->get_blogs_php_image( $image, $params, array(), array( "-dmemory_limit=$mem_limit" ), $num_appended_bytes );
+		if ( $should_be_processed ) {
+			$this->assertStringStartsWith( 'GIF', $data );
+		} else {
+			$this->assertStringStartsNotWith( 'GIF', $data );
+		}
+	}
 }
