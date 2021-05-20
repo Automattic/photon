@@ -126,8 +126,11 @@ abstract class PhotonBaseTestcase extends PHPUnit\Framework\TestCase {
 	 * @param string $file Test image file to be loaded
 	 * @param array  $params Get parameters to be used in the fake request
 	 * @param array  $headers Custom headers
+	 * @param array  $extra_php_arguments Extra arguments passed to the php executable
+	 * @param int    $num_appended_bytes Number of bytes artificially appended to the end of the image
+	 * @param string $prepended_code Custom code to be included with `php -B`
 	 */
-	protected function get_blogs_php_image( $file, $params = array(), $headers = array(), $extra_php_arguments = array(), $num_appended_bytes = 0 ) {
+	protected function get_blogs_php_image( $file, $params = array(), $headers = array(), $extra_php_arguments = array(), $num_appended_bytes = 0, $prepended_code = '' ) {
 		if ( empty( $params ) ) {
 			// Serve original file if no operations are defined
 			$filepath = __DIR__ . "/data/$file";
@@ -152,7 +155,8 @@ abstract class PhotonBaseTestcase extends PHPUnit\Framework\TestCase {
 				"require_once '" . __DIR__ . '/testing-hooks.php' . "';" .
 				"\$_SERVER['REQUEST_URI'] = '" . "/example.com/$file" . "';" .
 				$extra_headers .
-				'$_GET=' . $get_str . ';'
+				'$_GET=' . $get_str . ';' .
+				$prepended_code
 			) .
 			' ' . implode( ' ', array_map( 'escapeshellarg', $extra_php_arguments ) ) .
 			' -F ' .

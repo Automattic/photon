@@ -226,4 +226,40 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 			$this->assertStringStartsNotWith( 'GIF', $data );
 		}
 	}
+
+	public function dataWebpsArePreparsed() {
+		// Three different types of WebP images, all are 128x64
+		return array(
+			array( 'vp8.webp', 129, 65, false ),
+			array( 'vp8.webp', 128, 65, true ),
+			array( 'vp8.webp', 129, 64, true ),
+			array( 'vp8l.webp', 129, 65, false ),
+			array( 'vp8l.webp', 128, 65, true ),
+			array( 'vp8l.webp', 129, 64, true ),
+			array( 'vp8x.webp', 129, 65, false ),
+			array( 'vp8x.webp', 128, 65, true ),
+			array( 'vp8x.webp', 129, 64, true ),
+		);
+	}
+
+	/**
+	 * Ensures webps are correctly preparsed
+	 *
+	 * @dataProvider dataWebpsArePreparsed
+	 */
+	public function testWebpsArePreparsed( $image, $max_width, $max_height, $should_be_rejected ) {
+		if ( false === phpversion( 'photon-opencv' ) ) {
+			$this->markTestSkipped( 'WebP sources are only supported by Photon OpenCV' );
+		}
+		
+		$prepended_code = "define( 'IMAGE_MAX_WIDTH', $max_width );";
+		$prepended_code .= "define( 'IMAGE_MAX_HEIGHT', $max_height );";
+
+		$data = $this->get_blogs_php_image( $image, array( 'w' => 100 ), array(), array(), 0, $prepended_code );
+		if ( $should_be_rejected) {
+			$this->assertStringStartsWith( 'Error', $data );
+		} else {
+			$this->assertImageDimensions( $data, 100, 50 );
+		}
+	}
 }

@@ -39,6 +39,14 @@ if ( ! defined( 'PHOTON_BACKEND_CLASS' ) ) {
 	}
 }
 
+function add_webp_to_allowed_types( $types ) {
+	$types[] = 'webp';
+	return $types;
+}
+if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
+	add_filter( 'allowed_types', 'add_webp_to_allowed_types' );
+}
+
 $allowed_types = apply_filters( 'allowed_types', array(
 	'gif',
 	'jpg',

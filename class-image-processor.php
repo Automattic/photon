@@ -590,7 +590,7 @@ class Image_Processor {
 	}
 
 	private function acceptable_dimensions() {
-		if ( 24 > strlen( $this->image_data ) )
+		if ( 30 > strlen( $this->image_data ) )
 			return false;
 
 		$w = $h = 0;
@@ -611,6 +611,31 @@ class Image_Processor {
 			$h = ( $h | ord( substr( $this->image_data, 21, 1 ) ) ) << 8;
 			$h = ( $h | ord( substr( $this->image_data, 22, 1 ) ) ) << 8;
 			$h = $h | ord( substr( $this->image_data, 23, 1 ) );
+		} else if ( 'RIFF' === substr( $this->image_data, 0, 4 ) ) {
+			switch ( substr( $this->image_data, 8, 8 ) ) {
+				case 'WEBPVP8 ':
+					$size = unpack( 'vw/vh', substr( $this->image_data, 26, 4 ) );
+					$w = $size['w'] & 0x3fff;
+					$h = $size['h'] & 0x3fff;
+					break;
+
+				case 'WEBPVP8X':
+					$size = unpack( 'Cw_low/vw_high/Ch_low/vh_high', substr( $this->image_data, 24, 6 ) );
+					$w = ( ( $size['w_high'] << 8 ) | $size['w_low'] ) + 1;
+					$h = ( ( $size['h_high'] << 8 ) | $size['h_low'] ) + 1;
+					break;
+
+				case 'WEBPVP8L':
+					$bits = unpack( 'Vsize', substr( $this->image_data, 21, 4 ) );
+					$w = ( $bits['size'] & 0x3fff ) + 1;
+					$h = ( ( $bits['size'] >> 14 ) & 0x3fff ) + 1;
+					break;
+
+				default:
+					$w = 0;
+					$h = 0;
+					break;
+			}
 		} else {
 			$this->load_jpeg_info();
 
