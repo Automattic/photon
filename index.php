@@ -28,22 +28,14 @@ $allowed_functions = apply_filters( 'allowed_functions', array(
 	'smooth'      => 'smooth',          // compat
 ) );
 
-$photon_opencv_implemented_functions = array(
-	'h'          => true,
-	'w'          => true,
-	'crop'       => true,
-	'resize'     => true,
-	'fit'        => true,
-	'strip'      => true,
-);
-
 unset( $allowed_functions['q'] );
 
-$used_unimplemented_functions = array_diff_key( array_intersect_key( $_GET, $allowed_functions ), $photon_opencv_implemented_functions );
-if ( empty( $used_unimplemented_functions ) ) {
-	define( 'PHOTON_OPENCV_SUPPORTS_CURRENT_REQUEST', true );
-	if ( class_exists( 'Photon_OpenCV' ) ) {
-		define( 'PHOTON_USE_OPENCV', true );
+if ( ! defined( 'PHOTON_BACKEND_CLASS' ) ) {
+	if ( version_compare( phpversion( 'photon-opencv' ), '0.2.7', '>=' ) ) {
+		define( 'PHOTON_BACKEND_CLASS', 'Photon_OpenCV' );
+	}
+	else {
+		define( 'PHOTON_BACKEND_CLASS', 'Gmagick' );
 	}
 }
 
@@ -320,13 +312,11 @@ $start_time = microtime( true );
 $img_proc->process_image();
 $end_time = microtime( true );
 
-if ( defined( 'PHOTON_OPENCV_SUPPORTS_CURRENT_REQUEST' ) && PHOTON_OPENCV_SUPPORTS_CURRENT_REQUEST ) {
-	$msec_elapsed = round( ( $end_time - $start_time ) * 1000 );
+$msec_elapsed = round( ( $end_time - $start_time ) * 1000 );
 
-	$lib_used = defined( 'PHOTON_USE_OPENCV' ) && PHOTON_USE_OPENCV ? 'opencv' : 'gmagick';
-	do_action( 'bump_stats', "reqs_{$lib_used}", 1 );
-	do_action( 'bump_stats', "msec_{$lib_used}", $msec_elapsed );
-}
+$lib_used = strtolower( PHOTON_BACKEND_CLASS );
+do_action( 'bump_stats', "reqs_{$lib_used}", 1 );
+do_action( 'bump_stats', "msec_{$lib_used}", $msec_elapsed );
 
 // Update the stats of the processed functions
 foreach ( $img_proc->processed as $function_name ) {

@@ -531,8 +531,8 @@ class Image_Processor {
 	}
 
 	private function clear_and_normalize_profile() {
-		// OpenCV always strips the profile, we auto apply it before saving
-		if ( defined( 'PHOTON_USE_OPENCV' ) && PHOTON_USE_OPENCV ) {
+		// Photon OpenCV always strips the profile, we auto apply it before saving
+		if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
 			return;
 		}
 
@@ -544,7 +544,7 @@ class Image_Processor {
 			try {
 				// throws an error if there isn't an ICM profile
 				$profile = $this->image->getimageprofile( 'ICM' );
-			} catch ( GmagickException $e ) {
+			} catch ( Exception $e ) {
 				return;
 			}
 			$this->icc_profile_removed_size = strlen( $profile );
@@ -570,7 +570,7 @@ class Image_Processor {
 			// we now remove the profile from the image as the browser defaults work without it
 			$this->image->setimageprofile( 'ICM', NULL );
 		}
-		catch ( GmagickException $e ) {
+		catch ( Exception $e ) {
 			return;
 		}
 	}
@@ -638,41 +638,38 @@ class Image_Processor {
 			$this->image_height = $this->image->get_image_height();
 		} else {
 			try {
-				if ( defined( 'PHOTON_USE_OPENCV' ) && PHOTON_USE_OPENCV ) {
-					$this->image = new Photon_OpenCV();
-				} else {
-					$this->image = new Gmagick();
-				}
+				$backend_class = PHOTON_BACKEND_CLASS;
+				$this->image = new $backend_class();
 				$this->image->readimageblob( $this->image_data );
-
-				$this->image_format = strtolower( $this->image->getimageformat() );
-				if ( in_array( $this->image_format, array( 'jpg', 'jpeg' ) ) ) {
-					$this->mime_type = 'image/jpeg';
-					if ( ! isset( $this->jpeg_details ) )
-						$this->load_jpeg_info();
-				} elseif ( 'png' == $this->image_format ) {
-					$this->mime_type = 'image/png';
-				} elseif ( 'bmp' == $this->image_format ) {
-					$this->mime_type = 'image/bmp';
-				} elseif ( 'webp' == $this->image_format ) {
-					$this->mime_type = 'image/webp';
-				} else {
-					$this->mime_type = 'application/octet-stream';
-				}
-
-				$this->image_width = $this->image->getimagewidth();
-				$this->image_height = $this->image->getimageheight();
-				$this->image_type = $this->image->getimagetype();
-
-				$this->image_has_transparency = in_array( $this->image_type, array(
-					Gmagick::IMGTYPE_GRAYSCALEMATTE,
-					Gmagick::IMGTYPE_TRUECOLORMATTE,
-					Gmagick::IMGTYPE_PALETTEMATTE,
-					Gmagick::IMGTYPE_COLORSEPARATIONMATTE,
-				) );
-			} catch ( GmagickException $e ) {
+			} catch ( Exception $e ) {
 				return false;
 			}
+
+			$this->image_format = strtolower( $this->image->getimageformat() );
+			if ( in_array( $this->image_format, array( 'jpg', 'jpeg' ) ) ) {
+				$this->mime_type = 'image/jpeg';
+				if ( ! isset( $this->jpeg_details ) )
+					$this->load_jpeg_info();
+			} elseif ( 'png' == $this->image_format ) {
+				$this->mime_type = 'image/png';
+			} elseif ( 'bmp' == $this->image_format ) {
+				$this->mime_type = 'image/bmp';
+			} elseif ( 'webp' == $this->image_format ) {
+				$this->mime_type = 'image/webp';
+			} else {
+				$this->mime_type = 'application/octet-stream';
+			}
+
+			$this->image_width = $this->image->getimagewidth();
+			$this->image_height = $this->image->getimageheight();
+			$this->image_type = $this->image->getimagetype();
+
+			$this->image_has_transparency = in_array( $this->image_type, array(
+				Gmagick::IMGTYPE_GRAYSCALEMATTE,
+				Gmagick::IMGTYPE_TRUECOLORMATTE,
+				Gmagick::IMGTYPE_PALETTEMATTE,
+				Gmagick::IMGTYPE_COLORSEPARATIONMATTE,
+			) );
 		}
 		return true;
 	}
@@ -788,12 +785,12 @@ class Image_Processor {
 					$this->image->add_function( $arg, $val );
 				} else {
 					// Due to the fact that these functions require memory intensive conversions back and forth
-					// between Gmagick and GD, we only allow them to be executed if the (roughly estimated)
+					// between the backend class and GD, we only allow them to be executed if the (roughly estimated)
 					// memory requirement for executing them will be less than the current script memory limit
 					// smooth requires at worst around 2.5 times more memory, in addition to the 1.7 for the working set.
 					$est_gd_size = $this->image_width * $this->image_height * 4 * 1.7 * 2.5;
 					if ( memory_get_usage( true ) + $est_gd_size < $this->get_memory_limit() ) {
-						$effect = new Image_Effect( 'Gmagick', $this->mime_type );
+						$effect = new Image_Effect( 'optimized', $this->mime_type );
 						if ( method_exists( $effect, $arg ) ) {
 							$effect->$arg( $this->image, $val );
 							if ( is_array( $effect->processed ) )
@@ -816,7 +813,7 @@ class Image_Processor {
 				// unletterboxing is not available for GIF images
 				if ( 'image/gif' != $this->mime_type && 'true' == $val ) {
 					// Due to the fact that these functions require memory intensive conversions back and forth
-					// between Gmagick and GD, we only allow unletterboxing if the (roughly estimated) memory
+					// between the backend class and GD, we only allow unletterboxing if the (roughly estimated) memory
 					// requirement will be less than the script memory limit
 					$est_gd_size = $this->image_width * $this->image_height * 4 * 1.7;
 					if ( memory_get_usage( true ) + $est_gd_size < $this->get_memory_limit() && $this->unletterbox() ) {
@@ -1184,8 +1181,8 @@ class Image_Processor {
 	}
 
 	private function unletterbox() {
-		$img_effect = new Image_Effect( 'Gmagick', $this->mime_type );
-		$img_effect->gmagick_to_gd( $this->image );
+		$img_effect = new Image_Effect( 'optimized', $this->mime_type );
+		$img_effect->optimized_to_gd( $this->image );
 
 		// confirm the image is letterboxed and then sample the color
 		// and use that color to search for the dims we need to crop
@@ -1220,7 +1217,7 @@ class Image_Processor {
 		}
 
 		if ( 0 > $lb_red || 0 > $lb_green || 0 > $lb_blue ) {
-			$img_effect->gd_to_gmagick( $this->image );
+			$img_effect->gd_to_optimized( $this->image );
 			return false;
 		}
 
@@ -1254,7 +1251,7 @@ class Image_Processor {
 		}
 
 		if ( 0 > $first_unmatched_line ) {
-			$img_effect->gd_to_gmagick( $this->image );
+			$img_effect->gd_to_optimized( $this->image );
 			return false;
 		}
 
@@ -1287,7 +1284,7 @@ class Image_Processor {
 			}
 		}
 
-		$img_effect->gd_to_gmagick( $this->image );
+		$img_effect->gd_to_optimized( $this->image );
 
 		if ( 0 > $last_unmatched_line || $last_unmatched_line <= $first_unmatched_line ) {
 			return false;

@@ -19,18 +19,21 @@ class Image_Effect {
 		$this->_MAX_FILTER_FUNCTIONS = defined( 'MAX_FILTER_FUNCTIONS' ) ? MAX_FILTER_FUNCTIONS : 3;
 	}
 
-	public function gmagick_to_gd( &$image ) {
+	public function optimized_to_gd( &$image ) {
 		if ( 'image/jpeg' == $this->mime_type )
 			$image->setcompressionquality( 100 );
 		$image = imagecreatefromstring( $image->getimageblob() );
 	}
 
-	public function gd_to_gmagick( &$image ) {
-		$tmp_name = tempnam( '/dev/shm/', 'gd-gmagick-' );
+	public function gd_to_optimized( &$image ) {
+		$backend_class = PHOTON_BACKEND_CLASS;
+		$new_image = new $backend_class();
+
+		$tmp_name = tempnam( '/dev/shm/', 'gd-optimized-' );
 		$file_ptr = fopen( $tmp_name, 'w' );
 		if ( false == $file_ptr ) {
 			@unlink( $tmp_name );
-			$image = new Gmagick();
+			$image = $new_image;
 			return;
 		}
 		switch( $this->mime_type ) {
@@ -46,8 +49,8 @@ class Image_Effect {
 		}
 		fflush( $file_ptr );
 		fclose( $file_ptr );
-		$image = new Gmagick();
-		$image->readimage( $tmp_name );
+		$new_image->readimage( $tmp_name );
+		$image = $new_image;
 		@unlink( $tmp_name );
 	}
 
@@ -58,8 +61,8 @@ class Image_Effect {
 	 * @param string $filter The filter name
 	 **/
 	public function filter( &$image, $filter ) {
-		if ( 'Gmagick' == $this->image_object_type )
-			$this->gmagick_to_gd( $image );
+		if ( 'optimized' === $this->image_object_type )
+			$this->optimized_to_gd( $image );
 
 		// Note: 'filters_applied' is used to limit the number of filters allowed sequentially,
 		// whereas 'this->processed' is used for stats, which is why it only tallies each filter
@@ -125,8 +128,8 @@ class Image_Effect {
 					break;
 			}
 		}
-		if ( 'Gmagick' == $this->image_object_type )
-			$this->gd_to_gmagick( $image );
+		if ( 'optimized' === $this->image_object_type )
+			$this->gd_to_optimized( $image );
 	}
 
 	/**
@@ -138,13 +141,13 @@ class Image_Effect {
 	public function brightness( &$image, $brightness ) {
 		$brightness = intval( $brightness );
 
-		if ( 'Gmagick' == $this->image_object_type )
-			$this->gmagick_to_gd( $image );
+		if ( 'optimized' === $this->image_object_type )
+			$this->optimized_to_gd( $image );
 
 		imagefilter( $image, IMG_FILTER_BRIGHTNESS, $brightness );
 
-		if ( 'Gmagick' == $this->image_object_type )
-			$this->gd_to_gmagick( $image );
+		if ( 'optimized' === $this->image_object_type )
+			$this->gd_to_optimized( $image );
 
 		if ( ! in_array( 'brightness', $this->processed ) )
 			$this->processed[] = 'brightness';
@@ -159,14 +162,14 @@ class Image_Effect {
 	public function contrast( &$image, $contrast ) {
 		$contrast = intval( $contrast );
 
-		if ( 'Gmagick' == $this->image_object_type )
-			$this->gmagick_to_gd( $image );
+		if ( 'optimized' === $this->image_object_type )
+			$this->optimized_to_gd( $image );
 
 		// Make +value increase contrast by multiplying by -1
 		imagefilter( $image, IMG_FILTER_CONTRAST, $contrast * -1 );
 
-		if ( 'Gmagick' == $this->image_object_type )
-			$this->gd_to_gmagick( $image );
+		if ( 'optimized' === $this->image_object_type )
+			$this->gd_to_optimized( $image );
 
 		if ( ! in_array( 'contrast', $this->processed ) )
 			$this->processed[] = 'contrast';
@@ -186,13 +189,13 @@ class Image_Effect {
 		$green = ( ! empty( $color[1]) ) ? $color[1] : 0;
 		$blue  = ( ! empty( $color[2]) ) ? $color[2] : 0;
 
-		if ( 'Gmagick' == $this->image_object_type )
-			$this->gmagick_to_gd( $image );
+		if ( 'optimized' === $this->image_object_type )
+			$this->optimized_to_gd( $image );
 
 		imagefilter( $image, IMG_FILTER_COLORIZE, $red, $green, $blue );
 
-		if ( 'Gmagick' == $this->image_object_type )
-			$this->gd_to_gmagick( $image );
+		if ( 'optimized' === $this->image_object_type )
+			$this->gd_to_optimized( $image );
 
 		if ( ! in_array( 'colorize', $this->processed ) )
 			$this->processed[] = 'colorize';
@@ -205,13 +208,13 @@ class Image_Effect {
 	 * @param resource $smoothness The smoothness adjustment value
 	 **/
 	public function smooth( &$image, $smoothness ) {
-		if ( 'Gmagick' == $this->image_object_type )
-			$this->gmagick_to_gd( $image );
+		if ( 'optimized' === $this->image_object_type )
+			$this->optimized_to_gd( $image );
 
 		imagefilter( $image, IMG_FILTER_SMOOTH, floatval( $smoothness ) );
 
-		if ( 'Gmagick' == $this->image_object_type )
-			$this->gd_to_gmagick( $image );
+		if ( 'optimized' === $this->image_object_type )
+			$this->gd_to_optimized( $image );
 
 		if ( ! in_array( 'smooth', $this->processed ) )
 			$this->processed[] = 'smooth';
