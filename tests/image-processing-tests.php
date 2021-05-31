@@ -251,7 +251,7 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		if ( false === phpversion( 'photon-opencv' ) ) {
 			$this->markTestSkipped( 'WebP sources are only supported by Photon OpenCV' );
 		}
-		
+
 		$prepended_code = "define( 'IMAGE_MAX_WIDTH', $max_width );";
 		$prepended_code .= "define( 'IMAGE_MAX_HEIGHT', $max_height );";
 
@@ -263,8 +263,19 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		}
 	}
 
+	/**
+	 * Ensures images that aren't really images return the appropriate error message
+	 */
 	public function testInvalidImageGracefullyFails() {
-		$data = $this->get_blogs_php_image( 'html.jpg', [ 'w' => 100 ] );
+		$data = $this->get_blogs_php_image( 'html.jpg', array( 'w' => 100 ) );
 		$this->assertStringStartsWith( 'Error', $data );
+	}
+
+	/**
+	 * Ensures broken images that can be parsed by browsers can also be parsed by Photon
+	 */
+	public function testBrokenImagesCanBeProcessed() {
+		$data = $this->get_blogs_php_image( 'missingbytes.jpg', array( 'w' => 100 ) );
+		$this->assertImageDimensions( $data, 100, 75 );
 	}
 }
