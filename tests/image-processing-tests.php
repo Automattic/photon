@@ -262,4 +262,9 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 			$this->assertImageDimensions( $data, 100, 50 );
 		}
 	}
+
+	public function testInvalidImageGracefullyFails() {
+		$data = $this->get_blogs_php_image( 'html.jpg', [ 'w' => 100 ] );
+		$this->assertStringStartsWith( 'Error', $data );
+	}
 }
