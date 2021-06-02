@@ -25,7 +25,6 @@ class Image_Processor {
 	private $_JPEGOPTIM;
 	private $_CWEBP;
 
-	private $_CWEBP_LOSSLESS;
 	private $_CWEBP_DEFAULT_META_STRIP;
 	private $_DISABLE_IMAGE_OPTIMIZATIONS;
 	private $_ALLOW_DIMS_CHAINING;
@@ -40,6 +39,7 @@ class Image_Processor {
 	private $mime_type = '';
 	private $original_exif = null;
 	private $hardcoded_rotation = null;
+	private $lossless_input = false;
 
 	public static $allowed_functions = array( 'w', 'h', 'crop',
 			'crop_offset', 'resize', 'fit', 'lb', 'ulb', 'filter',
@@ -85,9 +85,6 @@ class Image_Processor {
 			$this->_JPEGOPTIM = defined( 'JPEGOPTIM' ) ? JPEGOPTIM : false;
 			$this->_CWEBP     = defined( 'CWEBP' )     ? CWEBP     : false;
 		}
-
-		// Whether the image processor produces lossless WebP images or not
-		$this->_CWEBP_LOSSLESS = defined( 'CWEBP_LOSSLESS' ) ? CWEBP_LOSSLESS : false;
 
 		// The meta data to strip from WebP images by default. Passing the request parameter
 		// 'strip=all|info|color|none' will override this setting.
@@ -204,7 +201,8 @@ class Image_Processor {
 	private function cwebp( $file ) {
 		$transformed = tempnam( '/dev/shm/', 'tran-webp-' );
 		$cmd = "{$this->_CWEBP} -quiet";
-		if ( $this->_CWEBP_LOSSLESS )
+		// Max quality defaults to lossless if the oriinal image is not lossy
+		if ( $this->lossless_input || 100 === $this->quality )
 			$cmd .= ' -lossless';
 		$strip = isset( $_GET['strip'] ) ? $_GET['strip'] : $this->_CWEBP_DEFAULT_META_STRIP;
 		switch ( $strip ) {
@@ -224,13 +222,13 @@ class Image_Processor {
 		$quality = $this->quality;
 
 		if ( 'image/jpeg' == $this->mime_type ) {
-			if ( ! $this->_CWEBP_LOSSLESS && Gmagick::IMGTYPE_GRAYSCALE == $this->image->getimagetype() ) {
+			if ( ! $this->lossless_input && Gmagick::IMGTYPE_GRAYSCALE == $this->image->getimagetype() ) {
 				// We have to increase the quality for grayscale images otherwise they are generally too degraded.
 				// This can also be fixed with the '-lossless' parameter, but that increases the size significantly.
 				$quality = $this->_WEBP_MAX_QUALITY;
 			}
 			$cmd .= ' -m 2';
-		} else if ( 'image/png' == $this->mime_type ) {
+		} else if ( $this->lossless_input ) {
 			$cmd .= ' -alpha_q 100';
 		} else {
 			$cmd .= ' -m 2';
@@ -648,6 +646,22 @@ class Image_Processor {
 		return ( $this->_IMAGE_MAX_WIDTH > $w && $this->_IMAGE_MAX_HEIGHT > $h );
 	}
 
+	private function is_lossless_webp() {
+		$len = strlen( $this->image_data );
+		for ( $offset = 12; $offset < $len - 8; ) {
+			if ( 'VP8L' === substr( $this->image_data, $offset, 4 ) ) {
+				return true;
+			}
+			$chunk_size = ord( $this->image_data[ $offset + 4 ] ) |
+				( ord( $this->image_data[ $offset + 5 ] ) << 8 ) |
+				( ord( $this->image_data[ $offset + 6 ] ) << 16 ) |
+				( ord( $this->image_data[ $offset + 7 ] ) << 24 );
+			$offset += $chunk_size + 8;
+		}
+
+		return false;
+	}
+
 	public function load_image() {
 		if ( ! $this->image_data || ! $this->acceptable_dimensions() )
 			return false;
@@ -677,10 +691,13 @@ class Image_Processor {
 					$this->load_jpeg_info();
 			} elseif ( 'png' == $this->image_format ) {
 				$this->mime_type = 'image/png';
+				$this->lossless_input = true;
 			} elseif ( 'bmp' == $this->image_format ) {
 				$this->mime_type = 'image/bmp';
+				$this->lossless_input = true;
 			} elseif ( 'webp' == $this->image_format ) {
 				$this->mime_type = 'image/webp';
+				$this->lossless_input = $this->is_lossless_webp();
 			} else {
 				$this->mime_type = 'application/octet-stream';
 			}
@@ -872,10 +889,6 @@ class Image_Processor {
 				$this->image->setimagetype( Gmagick::IMGTYPE_TRUECOLORMATTE );
 			}
 
-			// Max quality defaults to lossless if the oriinal image is not lossy
-			if ( 100 == $this->quality && 'image/png' === $this->mime_type ) {
-				$this->_CWEBP_LOSSLESS = true;
-			}
 			// If lossy, try to keep the original quality
 			if ( 'image/jpeg' === $this->mime_type && ! isset( $this->quality ) && ! empty( $this->jpeg_details['q'] ) ) {
 				$this->quality = $this->jpeg_details['q'];
@@ -884,7 +897,7 @@ class Image_Processor {
 			$this->clear_and_normalize_profile();
 
 			if ( ! $this->webp_supported() || ! $this->try_to_compress_and_send_webp() ) {
-				if ( 'image/png' === $this->mime_type ) {
+				if ( $this->lossless_input ) {
 					$this->compress_and_send_png();
 				} else {
 					$this->compress_and_send_jpeg();

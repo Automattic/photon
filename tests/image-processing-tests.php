@@ -278,4 +278,27 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$data = $this->get_blogs_php_image( 'missingbytes.jpg', array( 'w' => 100 ) );
 		$this->assertImageDimensions( $data, 100, 75 );
 	}
+
+	public function dataWebpIsConvertedToAppropriateFormat() {
+		return array(
+			array( 'vp8.webp', array( 'w' => 100 ), 'image/jpeg' ),
+			array( 'vp8x.webp', array( 'w' => 100 ), 'image/jpeg' ),
+			array( 'vp8l.webp', array( 'w' => 100 ), 'image/png' ),
+			array( 'vp8xl.webp', array( 'w' => 100 ), 'image/png' ),
+		);
+	}
+
+	/**
+	 * Checks that lossless webps are converted to PNGs and lossy ones to JPG
+	 * when other formats are not supported
+	 *
+	 * @dataProvider dataWebpIsConvertedToAppropriateFormat
+	 */
+	public function testWebpIsConvertedToAppropriateFormat( $image, $params, $expected_mime) {
+		$data = $this->get_blogs_php_image( $image, $params );
+
+		$finfo = finfo_open();
+		$mime = finfo_buffer( $finfo, $data, FILEINFO_MIME_TYPE );
+		$this->assertEquals( $expected_mime, $mime );
+	}
 }
