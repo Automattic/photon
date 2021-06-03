@@ -245,7 +245,7 @@ class Image_Processor {
 		$quality = $this->quality;
 
 		if ( 'image/jpeg' == $this->mime_type ) {
-			if ( ! $this->lossless_input && Gmagick::IMGTYPE_GRAYSCALE == $this->image->getimagetype() ) {
+			if ( ! $this->lossless_input && constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_GRAYSCALE' ) == $this->image->getimagetype() ) {
 				// We have to increase the quality for grayscale images otherwise they are generally too degraded.
 				// This can also be fixed with the '-lossless' parameter, but that increases the size significantly.
 				$quality = $this->_WEBP_MAX_QUALITY;
@@ -423,9 +423,9 @@ class Image_Processor {
 
 		// If the image color was originally PALETTE and it has been changed, then change it back
 		// to PALETTE, but only if PNGQUANT is disabled (otherwise the final file size is larger)
-		if ( ! $this->_PNGQUANT && Gmagick::IMGTYPE_PALETTE == $this->image_type &&
-			Gmagick::IMGTYPE_PALETTE != $this->image->getimagetype() ) {
-			$this->image->setimagetype( Gmagick::IMGTYPE_PALETTE );
+		if ( ! $this->_PNGQUANT && constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_PALETTE' ) == $this->image_type &&
+			constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_PALETTE' ) != $this->image->getimagetype() ) {
+			$this->image->setimagetype( constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_PALETTE' ) );
 		}
 
 		if ( $this->quality ) {
@@ -606,8 +606,8 @@ class Image_Processor {
 				if ( ( $res['x'] < 72 || $res['y'] < 72 ) && ( $this->jpeg_details['x'] > 72 && $this->jpeg_details['y'] > 72 ) )
 						$this->image->setimageresolution( $this->jpeg_details['x'], $this->jpeg_details['y'] );
 
-				if ( Gmagick::COLORSPACE_RGB != $this->image->getimagecolorspace() )
-					$this->image->setimagecolorspace( Gmagick::COLORSPACE_RGB );
+				if ( constant( PHOTON_BACKEND_CLASS . '::COLORSPACE_RGB' ) != $this->image->getimagecolorspace() )
+					$this->image->setimagecolorspace( constant( PHOTON_BACKEND_CLASS . '::COLORSPACE_RGB' ) );
 			}
 
 			// we now remove the profile from the image as the browser defaults work without it
@@ -752,10 +752,10 @@ class Image_Processor {
 			$this->image_type = $this->image->getimagetype();
 
 			$this->image_has_transparency = in_array( $this->image_type, array(
-				Gmagick::IMGTYPE_GRAYSCALEMATTE,
-				Gmagick::IMGTYPE_TRUECOLORMATTE,
-				Gmagick::IMGTYPE_PALETTEMATTE,
-				Gmagick::IMGTYPE_COLORSEPARATIONMATTE,
+				constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_GRAYSCALEMATTE' ),
+				constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_TRUECOLORMATTE' ),
+				constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_PALETTEMATTE' ),
+				constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_COLORSEPARATIONMATTE' ),
 			) );
 		}
 		return true;
@@ -930,8 +930,8 @@ class Image_Processor {
 		} else {
 			// GraphicsMagick ocassionally incorrectly converts GRAYSCALEMATTE images
 			// to GRAYSCALE on write, losing transparency information.
-			if ( Gmagick::IMGTYPE_GRAYSCALEMATTE === $this->image->getimagetype() ) {
-				$this->image->setimagetype( Gmagick::IMGTYPE_TRUECOLORMATTE );
+			if ( constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_GRAYSCALEMATTE' ) === $this->image->getimagetype() ) {
+				$this->image->setimagetype( constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_TRUECOLORMATTE' ) );
 			}
 
 			// If lossy, try to keep the original quality
@@ -986,7 +986,7 @@ class Image_Processor {
 		$this->image->cropimage( $crop_w, $crop_h, $s_x, $s_y );
 
 		if ( $this->image_has_transparency )
-			$this->image->resizeimage( $new_w, $new_h, Gmagick::FILTER_LANCZOS, 1.0 );
+			$this->image->resizeimage( $new_w, $new_h, constant( PHOTON_BACKEND_CLASS . '::FILTER_LANCZOS' ), 1.0 );
 		else
 			$this->image->scaleimage( $new_w, $new_h );
 
@@ -1079,7 +1079,7 @@ class Image_Processor {
 		$this->image->cropimage( $crop_w, $crop_h, $s_x, $s_y );
 
 		if ( $this->image_has_transparency )
-			$this->image->resizeimage( $new_w, $new_h, Gmagick::FILTER_LANCZOS, 1.0 );
+			$this->image->resizeimage( $new_w, $new_h, constant( PHOTON_BACKEND_CLASS . '::FILTER_LANCZOS' ), 1.0 );
 		else
 			$this->image->scaleimage( $new_w, $new_h );
 
@@ -1128,7 +1128,7 @@ class Image_Processor {
 			return false;
 
 		if ( $this->image_has_transparency )
-			$this->image->resizeimage( $new_w, $new_h, Gmagick::FILTER_LANCZOS, 1.0, true );
+			$this->image->resizeimage( $new_w, $new_h, constant( PHOTON_BACKEND_CLASS . '::FILTER_LANCZOS' ), 1.0, true );
 		else
 			$this->image->scaleimage( $new_w, $new_h, true );
 
@@ -1157,7 +1157,7 @@ class Image_Processor {
 		}
 
 		if ( $this->image_has_transparency )
-			$this->image->resizeimage( $new_w, $new_h, Gmagick::FILTER_LANCZOS, 1.0 );
+			$this->image->resizeimage( $new_w, $new_h, constant( PHOTON_BACKEND_CLASS . '::FILTER_LANCZOS' ), 1.0 );
 		else
 			$this->image->scaleimage( $new_w, $new_h );
 
@@ -1186,7 +1186,7 @@ class Image_Processor {
 		}
 
 		if ( $this->image_has_transparency )
-			$this->image->resizeimage( $new_w, $new_h, Gmagick::FILTER_LANCZOS, 1.0 );
+			$this->image->resizeimage( $new_w, $new_h, constant( PHOTON_BACKEND_CLASS . '::FILTER_LANCZOS' ), 1.0 );
 		else
 			$this->image->scaleimage( $new_w, $new_h );
 
@@ -1410,7 +1410,7 @@ class Image_Processor {
 		}
 
 		if ( $this->image_has_transparency )
-			$this->image->resizeimage( $end_w, $end_h, Gmagick::FILTER_LANCZOS, 1.0, true );
+			$this->image->resizeimage( $end_w, $end_h, constant( PHOTON_BACKEND_CLASS . '::FILTER_LANCZOS' ), 1.0, true );
 		else
 			$this->image->scaleimage( $end_w, $end_h, true );
 
