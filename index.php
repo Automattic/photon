@@ -31,7 +31,7 @@ $allowed_functions = apply_filters( 'allowed_functions', array(
 unset( $allowed_functions['q'] );
 
 if ( ! defined( 'PHOTON_BACKEND_CLASS' ) ) {
-	if ( version_compare( phpversion( 'photon-opencv' ), '0.2.7', '>=' ) ) {
+	if ( version_compare( phpversion( 'photon-opencv' ), '0.2.12', '>=' ) ) {
 		define( 'PHOTON_BACKEND_CLASS', 'Photon_OpenCV' );
 	}
 	else {
@@ -73,6 +73,8 @@ $origin_image_cdn_url = apply_filters( 'origin_image_cdn_url', false );
 define( 'JPG_MAX_QUALITY', 89 );
 define( 'PNG_MAX_QUALITY', 80 );
 define( 'WEBP_MAX_QUALITY', 80 );
+if ( ! defined( 'AVIF_MAX_QUALITY' ) )
+	define( 'AVIF_MAX_QUALITY', 80 );
 
 // The 'w' and 'h' parameter are processed distinctly
 define( 'ALLOW_DIMS_CHAINING', true );
@@ -83,6 +85,9 @@ define( 'CWEBP_DEFAULT_META_STRIP', 'all' );
 // You can override this by defining it in config.php
 if ( ! defined( 'UPSCALE_MAX_PIXELS' ) )
 	define( 'UPSCALE_MAX_PIXELS', 2000 );
+
+if ( ! defined( 'AVIF_ENCODING_ENABLED' ) )
+	define( 'AVIF_ENCODING_ENABLED', false );
 
 // Allow smaller upscales for GIFs, compared to the other image types
 if ( ! defined( 'UPSCALE_MAX_PIXELS_GIF' ) )

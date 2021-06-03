@@ -301,4 +301,105 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$mime = finfo_buffer( $finfo, $data, FILEINFO_MIME_TYPE );
 		$this->assertEquals( $expected_mime, $mime );
 	}
+
+	public function dataAvifAcceptHeaderIsRespected() {
+		return array(
+			array( array( 'ACCEPT' => 'image/avif' ), true ),
+			array( array( 'ACCEPT' => 'image/webp,image/avif,image/something' ), true ),
+			array( array( 'ACCEPT' => 'dimage/avif' ), false ),
+			array( array( 'ACCEPT' => 'image/avife' ), false ),
+			array( array( 'ACCEPT' => 'image/webp,image/something' ), false ),
+		);
+	}
+
+	/**
+	 * Checks that AVIF images are not sent when they are not supported
+	 *
+	 * @dataProvider dataAvifAcceptHeaderIsRespected
+	 */
+	public function testAvifAcceptHeaderIsRespected( $headers, $should_be_avif ) {
+		if ( ! class_exists( 'Photon_OpenCV' ) ) {
+			$this->markTestSkipped( 'Test only works with photon-opencv' );
+		}
+
+		$data = $this->get_blogs_php_image( 'foto777-titolo.jpg',
+			array( 'w' => 100 ),
+			$headers,
+			array(),
+			0,
+			"define( 'AVIF_ENCODING_ENABLED', true );");
+
+		$magic_bytes = substr( $data, 4, 8 );
+		$avif_signature = 'ftypavif';
+		if ( $should_be_avif ) {
+			$this->assertEquals( $avif_signature, $magic_bytes );
+		}
+		else {
+			$this->assertNotEquals( $avif_signature, $magic_bytes );
+		}
+	}
+
+	/**
+	 * Confirms that lossless avifs are generated when the input is a lossless
+	 * image
+	 */
+	public function testAvifFromLosslessSourceIsLossless() {
+		if ( ! class_exists( 'Photon_OpenCV' ) ) {
+			$this->markTestSkipped( 'Test only works with photon-opencv' );
+		}
+
+		// TODO: expand to test with webp as well
+		$data = $this->get_blogs_php_image( 'fine.png',
+			array( 'quality' => 0 ),
+			array( 'ACCEPT' => 'image/avif' ),
+			array(),
+			0,
+			"define( 'AVIF_ENCODING_ENABLED', true );");
+
+		$magic_bytes = substr( $data, 4, 8 );
+		$this->assertEquals( 'ftypavif', $magic_bytes );
+
+		$this->markTestIncomplete( 'Need to find a solid way of comparing the '
+			. 'AVIF image with the PNG. Photon Opencv doesn\'t support it '
+			. 'well enough for now' );
+	}
+
+	/**
+	 * Confirms avif quality can be controlled
+	 */
+	public function testAvifObservesQuality() {
+		if ( ! class_exists( 'Photon_OpenCV' ) ) {
+			$this->markTestSkipped( 'Test only works with photon-opencv' );
+		}
+
+		$data = $this->get_blogs_php_image( 'foto777-titolo.jpg' );
+		$original = imagecreatefromstring( $data );
+
+		$data = $this->get_blogs_php_image( 'foto777-titolo.jpg',
+			array( 'quality' => 20 ),
+			array( 'ACCEPT' => 'image/avif' ),
+			array(),
+			0,
+			"define( 'AVIF_ENCODING_ENABLED', true );");
+		$img = new Photon_OpenCV();
+		$img->readimageblob( $data );
+		$img->setimageformat( 'jpeg' );
+		$bad = imagecreatefromstring( $img->getimageblob() );
+
+		$data = $this->get_blogs_php_image( 'foto777-titolo.jpg',
+			array( 'quality' => 80 ),
+			array( 'ACCEPT' => 'image/avif' ),
+			array(),
+			0,
+			"define( 'AVIF_ENCODING_ENABLED', true );");
+		$img = new Photon_OpenCV();
+		$img->readimageblob( $data );
+		$img->setimageformat( 'jpeg' );
+		$good = imagecreatefromstring( $img->getimageblob() );
+
+		$good_error = $this->getSumOfSquarePixelDistances( $original, $good );
+		$bad_error = $this->getSumOfSquarePixelDistances( $original, $bad );
+
+		$this->assertLessThan( $bad_error, $good_error );
+	}
 }

@@ -13,6 +13,7 @@ class Image_Processor {
 	private $_PNG_ZLIB_COMPRESSION_LEVEL;
 	private $_PNG_COMPRESSION_FILTER;
 	private $_WEBP_MAX_QUALITY;
+	private $_AVIF_MAX_QUALITY;
 	private $_UPSCALE_MAX_PIXELS;
 	private $_UPSCALE_MAX_PIXELS_GIF;
 	private $_IMAGE_MAX_WIDTH;
@@ -28,6 +29,7 @@ class Image_Processor {
 	private $_CWEBP_DEFAULT_META_STRIP;
 	private $_DISABLE_IMAGE_OPTIMIZATIONS;
 	private $_ALLOW_DIMS_CHAINING;
+	private $_AVIF_ENCODING_ENABLED;
 
 	private $image = null;
 	private $image_data = null;
@@ -68,6 +70,8 @@ class Image_Processor {
 		$this->_PNG_ZLIB_COMPRESSION_LEVEL = defined( 'PNG_ZLIB_COMPRESSION_LEVEL' ) ? PNG_ZLIB_COMPRESSION_LEVEL : 2;
 		$this->_PNG_COMPRESSION_FILTER     = defined( 'PNG_COMPRESSION_FILTER' ) ? PNG_COMPRESSION_FILTER : 1;
 		$this->_WEBP_MAX_QUALITY           = defined( 'WEBP_MAX_QUALITY' ) ? WEBP_MAX_QUALITY : 100;
+		$this->_AVIF_MAX_QUALITY           = defined( 'AVIF_MAX_QUALITY' ) ? AVIF_MAX_QUALITY : 80;
+		$this->_AVIF_ENCODING_ENABLED      = defined( 'AVIF_ENCODING_ENABLED' ) ? AVIF_ENCODING_ENABLED : false;
 		$this->_UPSCALE_MAX_PIXELS         = defined( 'UPSCALE_MAX_PIXELS' ) ? UPSCALE_MAX_PIXELS : 1024;
 		$this->_UPSCALE_MAX_PIXELS_GIF     = defined( 'UPSCALE_MAX_PIXELS_GIF' ) ? UPSCALE_MAX_PIXELS_GIF : 1024;
 		$this->_IMAGE_MAX_WIDTH            = defined( 'IMAGE_MAX_WIDTH' ) ? IMAGE_MAX_WIDTH : 20000;
@@ -192,10 +196,29 @@ class Image_Processor {
 		}
 	}
 
-	private function webp_supported() {
-		return ( $this->_CWEBP && false !== $this->_CWEBP &&
-			( ( isset( $_SERVER['HTTP_ACCEPT'] ) && false !== strpos( $_SERVER['HTTP_ACCEPT'], 'image/webp' ) ) ||
-			isset( $_GET['webp'] ) && 1 == intval( $_GET['webp'] ) ) );
+	private function get_supported_newer_formats() {
+		if ( isset( $_SERVER['HTTP_ACCEPT'] ) ) {
+			$accept = explode( ',', $_SERVER['HTTP_ACCEPT'] );
+		} else {
+			$accept = array();
+		}
+
+		$formats = array();
+
+		if ( ! empty( $this->_CWEBP ) &&
+			( ( isset( $_GET['webp'] ) && 1 == intval( $_GET['webp'] ) ) ||
+			in_array( 'image/webp', $accept, true ) ) ) {
+			$formats[] = 'webp';
+		}
+
+		if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS &&
+			$this->_AVIF_ENCODING_ENABLED &&
+			( ( isset( $_GET['avif'] ) && 1 == intval( $_GET['avif'] ) ) ||
+			in_array( 'image/avif', $accept, true ) ) ) {
+			$formats[] = 'avif';
+		}
+
+		return $formats;
 	}
 
 	private function cwebp( $file ) {
@@ -481,6 +504,28 @@ class Image_Processor {
 			$n_size = filesize( $output );
 		}
 		$this->send_headers( $n_size );
+		readfile( $output );
+	}
+
+	private function compress_and_send_avif() {
+		$output = tempnam( '/dev/shm/', 'pre-' );
+		register_shutdown_function( 'unlink', $output );
+
+		if ( $this->quality ) {
+			$this->quality = min( max( intval( $this->quality ), 20 ), $this->_AVIF_MAX_QUALITY );
+		} else {
+			$this->quality = $this->_AVIF_MAX_QUALITY;
+		}
+
+		$this->image->setimageformat( 'AVIF' );
+		$this->image->setcompressionquality( $this->quality );
+		if ( $this->lossless_input ) {
+			$this->image->setimageoption( 'AVIF', 'lossless', 'true' );
+		}
+		$this->image->writeimage( $output );
+
+		$this->mime_type = 'image/avif';
+		$this->send_headers( filesize( $output ) );
 		readfile( $output );
 	}
 
@@ -896,7 +941,11 @@ class Image_Processor {
 
 			$this->clear_and_normalize_profile();
 
-			if ( ! $this->webp_supported() || ! $this->try_to_compress_and_send_webp() ) {
+			$supported_newer_formats = $this->get_supported_newer_formats();
+			if ( in_array( 'avif', $supported_newer_formats, true ) ) {
+				$this->compress_and_send_avif();
+			}
+			elseif ( ! in_array( 'webp', $supported_newer_formats, true ) || ! $this->try_to_compress_and_send_webp() ) {
 				if ( $this->lossless_input ) {
 					$this->compress_and_send_png();
 				} else {
