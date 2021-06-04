@@ -33,8 +33,7 @@ unset( $allowed_functions['q'] );
 if ( ! defined( 'PHOTON_BACKEND_CLASS' ) ) {
 	if ( version_compare( phpversion( 'photon-opencv' ), '0.2.12', '>=' ) ) {
 		define( 'PHOTON_BACKEND_CLASS', 'Photon_OpenCV' );
-	}
-	else {
+	} else {
 		define( 'PHOTON_BACKEND_CLASS', 'Gmagick' );
 	}
 }

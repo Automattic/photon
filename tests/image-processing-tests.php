@@ -257,7 +257,7 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 
 		$data = $this->get_blogs_php_image( $image, array( 'w' => 100 ), array(), array(), 0, $prepended_code );
 		if ( $should_be_rejected) {
-			$this->assertStringStartsWith( 'Error', $data );
+			$this->assertGracefulFailure( $data );
 		} else {
 			$this->assertImageDimensions( $data, 100, 50 );
 		}
@@ -268,7 +268,7 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	 */
 	public function testInvalidImageGracefullyFails() {
 		$data = $this->get_blogs_php_image( 'html.jpg', array( 'w' => 100 ) );
-		$this->assertStringStartsWith( 'Error', $data );
+		$this->assertGracefulFailure( $data );
 	}
 
 	/**
@@ -295,6 +295,12 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	 * @dataProvider dataWebpIsConvertedToAppropriateFormat
 	 */
 	public function testWebpIsConvertedToAppropriateFormat( $image, $params, $expected_mime) {
+		if ( ! class_exists( 'Photon_OpenCV' ) ) {
+			$gm = new Gmagick();
+			if ( ! in_array( 'WEBP', $gm->queryformats() ) ) {
+				$this->markTestSkipped( 'Test only works if backend supports webp' );
+			}
+		}
 		$data = $this->get_blogs_php_image( $image, $params );
 
 		$finfo = finfo_open();

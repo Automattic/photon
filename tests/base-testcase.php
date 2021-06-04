@@ -230,5 +230,8 @@ abstract class PhotonBaseTestcase extends PHPUnit\Framework\TestCase {
 		return $chunks;
 	}
 
+	protected function assertGracefulFailure( $data ) {
+		$this->assertStringStartsWith( 'Error ', $data );
+	}
 }
 
