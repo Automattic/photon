@@ -408,4 +408,12 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 
 		$this->assertLessThan( $bad_error, $good_error );
 	}
+
+	/**
+	 * Ensure converted images have the right content type headers
+	 */
+	public function testContentTypeMatchesContent() {
+		$this->markTestIncomplete( 'Device for retriving headers does not currently exist' );
+		// TODO: simulate a request that converts an image into each supported type, match header to content
+	}
 }

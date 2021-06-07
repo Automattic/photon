@@ -434,6 +434,8 @@ class Image_Processor {
 			$this->quality = $this->_PNG_MAX_QUALITY;
 		}
 
+		$this->mime_type = 'image/png';
+
 		// From the official documentation http://www.graphicsmagick.org/wand/magick_wand.html
 		// `the quality value sets the zlib compression level (quality / 10) and filter-type (quality % 10)`
 		$this->image->setcompressionquality( $this->_PNG_ZLIB_COMPRESSION_LEVEL * 10 + $this->_PNG_COMPRESSION_FILTER );
