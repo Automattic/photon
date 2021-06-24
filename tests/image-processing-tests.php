@@ -409,6 +409,42 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$this->assertLessThan( $bad_error, $good_error );
 	}
 
+	public function dataAvifIsTreatedAsAnOptimmization() {
+		return array( array( false ), array( true ) );
+	}
+
+	/**
+	 * Checks that AVIF images are not sent when they are not supported
+	 *
+	 * @dataProvider dataAvifIsTreatedAsAnOptimmization() {
+	 */
+	public function testAvifIsTreatedAsAnOptimmization( $optimizations_disabled ) {
+		if ( ! class_exists( 'Photon_OpenCV' ) ) {
+			$this->markTestSkipped( 'Test only works with photon-opencv' );
+		}
+
+		$defines = "define( 'AVIF_ENCODING_ENABLED', true );";
+		if ( $optimizations_disabled ) {
+			$defines .= "define( 'DISABLE_IMAGE_OPTIMIZATIONS', true );";
+		}
+
+		$data = $this->get_blogs_php_image( 'foto777-titolo.jpg',
+			array( 'w' => 100 ),
+			array( 'ACCEPT' => 'image/avif' ),
+			array(),
+			0,
+			$defines );
+
+		$magic_bytes = substr( $data, 4, 8 );
+		$avif_signature = 'ftypavif';
+		if ( $optimizations_disabled ) {
+			$this->assertNotEquals( $avif_signature, $magic_bytes );
+		}
+		else {
+			$this->assertEquals( $avif_signature, $magic_bytes );
+		}
+	}
+
 	/**
 	 * Ensure converted images have the right content type headers
 	 */

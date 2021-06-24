@@ -213,6 +213,7 @@ class Image_Processor {
 
 		if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS &&
 			$this->_AVIF_ENCODING_ENABLED &&
+			! $this->_DISABLE_IMAGE_OPTIMIZATIONS &&
 			( ( isset( $_GET['avif'] ) && 1 == intval( $_GET['avif'] ) ) ||
 			in_array( 'image/avif', $accept, true ) ) ) {
 			$formats[] = 'avif';
