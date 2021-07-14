@@ -73,7 +73,7 @@ define( 'JPG_MAX_QUALITY', 89 );
 define( 'PNG_MAX_QUALITY', 80 );
 define( 'WEBP_MAX_QUALITY', 80 );
 if ( ! defined( 'AVIF_MAX_QUALITY' ) )
-	define( 'AVIF_MAX_QUALITY', 80 );
+	define( 'AVIF_MAX_QUALITY', 62 );
 
 // The 'w' and 'h' parameter are processed distinctly
 define( 'ALLOW_DIMS_CHAINING', true );
