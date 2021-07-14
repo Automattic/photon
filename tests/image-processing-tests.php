@@ -135,15 +135,18 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$this->assertRotation( $data, false );
 	}
 
-	public function testRotationMetadataIsPreservedForWebpWithoutStrip() {
+	/**
+	 * Ensure webp rotation is always hardcoded, otherwise browsers don't support it
+	 */
+	public function testRotationIsStrippedForWebpWithoutStrip() {
 		$data = $this->get_blogs_php_image(
 			'landscape-8-exif.jpg',
 			array( 'w' => '500', 'strip' => 'color' ),
 			array( 'ACCEPT' => 'image/webp' )
 		);
 		$this->assertImageFormat( $data, 'webp' );
-		$this->assertImageDimensions( $data, 500, 750 );
-		$this->assertRotation( $data, 8 );
+		$this->assertImageDimensions( $data, 750, 500 );
+		$this->assertRotation( $data, false );
 	}
 
 	public function dataPercentageSignInSizeIsIgnored() {
@@ -451,5 +454,16 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	public function testContentTypeMatchesContent() {
 		$this->markTestIncomplete( 'Device for retriving headers does not currently exist' );
 		// TODO: simulate a request that converts an image into each supported type, match header to content
+	}
+
+	public function testRotationIsNotLostForAvifWithStrip() {
+		$this->markTestIncomplete( 'Ensure AVIF images can have their metadata stripped without affecting the final image. See equivalent webp test' );
+	}
+
+	/**
+	 * Ensure avif rotation is always hardcoded, otherwise browsers don't support it
+	 */
+	public function testRotationIsStrippedForAvifWithoutStrip() {
+		$this->markTestIncomplete( 'Ensure AVIF images always have their metadata stripped. See equivalent webp test' );
 	}
 }

@@ -40,7 +40,7 @@ class Image_Processor {
 	private $image_has_transparency = false;
 	private $mime_type = '';
 	private $original_exif = null;
-	private $hardcoded_rotation = null;
+	private $orientation_hardcoded = false;
 	private $lossless_input = false;
 
 	public static $allowed_functions = array( 'w', 'h', 'crop',
@@ -205,12 +205,19 @@ class Image_Processor {
 
 		$formats = array();
 
-		if ( ! empty( $this->_CWEBP ) &&
+		// WebP encoding time is comparable to other other lossless formats,
+		// therefore it is only considered an optimization if lossy is an option
+		if ( ( ! $this->_DISABLE_IMAGE_OPTIMIZATIONS || $lossless_input ) &&
 			( ( isset( $_GET['webp'] ) && 1 == intval( $_GET['webp'] ) ) ||
 			in_array( 'image/webp', $accept, true ) ) ) {
-			$formats[] = 'webp';
-		}
 
+			if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
+				$formats[] = 'webp';
+			}
+			if ( ! empty( $this->_CWEBP ) ) {
+				$formats[] = 'webp_cwebp';
+			}
+		}
 		if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS &&
 			$this->_AVIF_ENCODING_ENABLED &&
 			! $this->_DISABLE_IMAGE_OPTIMIZATIONS &&
@@ -312,7 +319,7 @@ class Image_Processor {
 	private function get_original_exif() {
 		if ( ! isset( $this->original_exif ) ) {
 			if ( ! function_exists( 'exif_read_data' ) ) {
-				return null;
+				return false;
 			}
 
 			$original_file = tempnam( '/dev/shm/', 'original-' );
@@ -331,75 +338,75 @@ class Image_Processor {
 		return $this->original_exif;
 	}
 
-	private function get_rotation_degrees_from_exif( $exif ) {
+	private function get_orientation_from_exif( $exif ) {
 		if ( false === $exif || ! isset( $exif[ 'Orientation' ] ) ) {
-			return 0;
+			return array( 'degrees' => 0, 'flopped' => false );
 		}
 
 		$degrees = 0;
 		switch( $exif[ 'Orientation' ] ) {
 			case 3:
+			case 4:
 				$degrees = 180;
 				break;
+			case 5:
 			case 6:
 				$degrees = 90;
 				break;
+			case 7:
 			case 8:
 				$degrees = 270;
 				break;
 		}
 
-		return $degrees;
+		$flopped = in_array( $exif[ 'Orientation' ], array( 2, 4, 5, 7 ), true );
+
+		return array( 'degrees' => $degrees, 'flopped' => $flopped );
 	}
 
 	private function is_rotation_being_stripped( $strip ) {
 		return in_array( $strip, array( 'all', 'info' ) );
 	}
 
-	private function maybe_hardcode_exif_rotation( $strip ) {
-		if ( isset( $this->hardcoded_rotation ) || ! $this->is_rotation_being_stripped( $strip ) ) {
+	private function maybe_hardcode_exif_orientation( $strip ) {
+		if ( true === $this->orientation_hardcoded || ! $this->is_rotation_being_stripped( $strip ) ) {
 			return;
 		}
 
-		$degrees = $this->get_rotation_degrees_from_exif( $this->get_original_exif() );
-		if ( 0 !== $degrees ) {
-			$this->image->rotateimage( 'black', $degrees );
+		// autoorientimage is in GraphicsMagick, but not in Gmagick
+		if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
+			$this->image->autoorientimage( constant( PHOTON_BACKEND_CLASS . '::ORIENTATION_UNDEFINED' ) );
 		}
-		$this->hardcoded_rotation = $degrees;
+		else {
+			$orientation = $this->get_orientation_from_exif( $this->get_original_exif() );
+			if ( 0 !== $orientation[ 'degrees' ] ) {
+				$this->image->rotateimage( 'black', $orientation[ 'degrees' ] );
+			}
+			if ( true === $orientation[ 'flopped' ] ) {
+				$this->image->flopimage();
+			}
+		}
+
+		$this->image->setimageprofile( 'EXIF', null );
+		$this->orientation_hardcoded = true;
 	}
 
-	private function maybe_undo_hardcoded_rotation() {
-		if ( ! empty( $this->hardcoded_rotation ) ) {
-			$this->image->rotateimage( 'black', -$this->hardcoded_rotation );
-		}
-		$this->hardcoded_rotation = null;
-	}
-
-	private function try_to_compress_and_send_webp() {
+	private function try_to_compress_and_send_webp_with_cwebp() {
 		$output = tempnam( '/dev/shm/', 'pre-' );
 		register_shutdown_function( 'unlink', $output );
 
-		// If the image is a JPEG and is going to have its exif data removed, we need to rotate it before converting to PNG
-		$strip = $_GET['strip'] ?? $this->_CWEBP_DEFAULT_META_STRIP;
-		$this->maybe_hardcode_exif_rotation( $strip );
+		// Always hardcode rotation, as exif data is ignored by browsers
+		$this->maybe_hardcode_exif_orientation( 'all' );
 
 		// We can't save straight to webp. Use an intermediate lossless format for converting
 		$this->image->setimageformat( 'PNG' );
 		// Use the fastest possible compression strategy
 		$this->image->setcompressionquality( 0 );
 
-		// cwebp ignores the PNG orientation exif data
-		if ( ! $this->is_rotation_being_stripped( $strip ) &&
-			$this->get_rotation_degrees_from_exif( $this->get_original_exif() ) ) {
-
-			$this->image->setimageformat( 'JPG' );
-			$this->image->setcompressionquality( 100 );
-		}
-
 		$this->image->writeimage( $output );
 
 		if ( ! $this->cwebp( $output ) ) {
-			$this->maybe_undo_hardcoded_rotation();
+			// Do not try to restore orientation data
 			return false;
 		}
 
@@ -478,10 +485,9 @@ class Image_Processor {
 
 		$this->mime_type = 'image/jpeg';
 
-		// Exif is only stripped with jpegoptim, but we need to do it
-		// before writing the jpeg to prevent double encoding
-		if ( $this->_JPEGOPTIM && isset( $_GET['strip'] ) ) {
-			$this->maybe_hardcode_exif_rotation( $_GET['strip'] );
+		// Hardcode orientation if it's being stripped
+		if ( isset( $_GET['strip'] ) ) {
+			$this->maybe_hardcode_exif_orientation( $_GET['strip'] );
 		}
 
 		$this->image->setimageformat( 'JPEG' );
@@ -491,8 +497,6 @@ class Image_Processor {
 		$o_size = filesize( $output );
 		if ( $this->_JPEGOPTIM ) {
 			if ( false === $this->jpegoptim( $output ) ) {
-				// Unexpected jpegoptim failure, exif won't be stripped, undo rotation hardcoding
-				$this->maybe_undo_hardcoded_rotation();
 				$this->image->writeimage( $output );
 			}
 		} else if ( $this->_JPEGTRAN ) {
@@ -520,6 +524,9 @@ class Image_Processor {
 			$this->quality = $this->_AVIF_MAX_QUALITY;
 		}
 
+		// Always hardcode exif orientation, as browsers don't support it
+		$this->maybe_hardcode_exif_orientation( 'all' );
+
 		$this->image->setimageformat( 'AVIF' );
 		$this->image->setcompressionquality( $this->quality );
 		if ( $this->lossless_input ) {
@@ -528,6 +535,32 @@ class Image_Processor {
 		$this->image->writeimage( $output );
 
 		$this->mime_type = 'image/avif';
+		$this->send_headers( filesize( $output ) );
+		readfile( $output );
+	}
+
+	private function compress_and_send_webp() {
+		$output = tempnam( '/dev/shm/', 'pre-' );
+		register_shutdown_function( 'unlink', $output );
+
+		$requested_quality = intval( $this->quality );
+		if ( $requested_quality ) {
+			$this->quality = min( max( $requested_quality, 20 ), $this->_WEBP_MAX_QUALITY );
+		} else {
+			$this->quality = $this->_WEBP_MAX_QUALITY;
+		}
+
+		// Always hardcode exif orientation, as browsers don't support it
+		$this->maybe_hardcode_exif_orientation( 'all' );
+
+		$this->image->setimageformat( 'WEBP' );
+		$this->image->setcompressionquality( $this->quality );
+		if ( $this->lossless_input || 100 === $requested_quality ) {
+			$this->image->setimageoption( 'WEBP', 'lossless', 'true' );
+		}
+		$this->image->writeimage( $output );
+
+		$this->mime_type = 'image/webp';
 		$this->send_headers( filesize( $output ) );
 		readfile( $output );
 	}
@@ -945,15 +978,26 @@ class Image_Processor {
 			$this->clear_and_normalize_profile();
 
 			$supported_newer_formats = $this->get_supported_newer_formats();
+
 			if ( in_array( 'avif', $supported_newer_formats, true ) ) {
 				$this->compress_and_send_avif();
+				return;
 			}
-			elseif ( ! in_array( 'webp', $supported_newer_formats, true ) || ! $this->try_to_compress_and_send_webp() ) {
-				if ( $this->lossless_input ) {
-					$this->compress_and_send_png();
-				} else {
-					$this->compress_and_send_jpeg();
-				}
+
+			if ( in_array( 'webp', $supported_newer_formats, true ) ) {
+				$this->compress_and_send_webp();
+				return;
+			}
+
+			// Indirect conversion can fail
+			if ( in_array( 'webp_cwebp', $supported_newer_formats, true ) && $this->try_to_compress_and_send_webp_with_cwebp() ) {
+				return;
+			}
+
+			if ( $this->lossless_input ) {
+				$this->compress_and_send_png();
+			} else {
+				$this->compress_and_send_jpeg();
 			}
 		}
 	}
