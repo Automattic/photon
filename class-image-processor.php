@@ -207,7 +207,7 @@ class Image_Processor {
 
 		// WebP encoding time is comparable to other other lossless formats,
 		// therefore it is only considered an optimization if lossy is an option
-		if ( ( ! $this->_DISABLE_IMAGE_OPTIMIZATIONS || $lossless_input ) &&
+		if ( ( ! $this->_DISABLE_IMAGE_OPTIMIZATIONS || 'image/webp' === $this->mime_type || $this->lossless_input ) &&
 			( ( isset( $_GET['webp'] ) && 1 == intval( $_GET['webp'] ) ) ||
 			in_array( 'image/webp', $accept, true ) ) ) {
 
@@ -392,6 +392,11 @@ class Image_Processor {
 	}
 
 	private function try_to_compress_and_send_webp_with_cwebp() {
+		// Maximum dimensions defined in the official specs
+		if ( $this->image->getimagewidth() > 16383 || $this->image->getimageheight() > 16383 ) {
+			return false;
+		}
+
 		$output = tempnam( '/dev/shm/', 'pre-' );
 		register_shutdown_function( 'unlink', $output );
 
@@ -407,6 +412,7 @@ class Image_Processor {
 
 		if ( ! $this->cwebp( $output ) ) {
 			// Do not try to restore orientation data
+			do_action( 'bump_stats', 'cwebp_conversion_fail' );
 			return false;
 		}
 
@@ -539,7 +545,12 @@ class Image_Processor {
 		readfile( $output );
 	}
 
-	private function compress_and_send_webp() {
+	private function try_to_compress_and_send_webp() {
+		// Maximum dimensions defined in the official specs
+		if ( $this->image->getimagewidth() > 16383 || $this->image->getimageheight() > 16383 ) {
+			return false;
+		}
+
 		$output = tempnam( '/dev/shm/', 'pre-' );
 		register_shutdown_function( 'unlink', $output );
 
@@ -558,11 +569,19 @@ class Image_Processor {
 		if ( $this->lossless_input || 100 === $requested_quality ) {
 			$this->image->setimageoption( 'WEBP', 'lossless', 'true' );
 		}
-		$this->image->writeimage( $output );
+
+		try {
+			$this->image->writeimage( $output );
+		} catch ( Exception $e ) {
+			do_action( 'bump_stats', 'direct_webp_write_fail' );
+			return false;
+		}
 
 		$this->mime_type = 'image/webp';
 		$this->send_headers( filesize( $output ) );
 		readfile( $output );
+
+		return true;
 	}
 
 	private function process_and_send_gif() {
@@ -984,14 +1003,16 @@ class Image_Processor {
 				return;
 			}
 
+			// WebP conversions can fail or be rejected, fallback straight to traditional formats
 			if ( in_array( 'webp', $supported_newer_formats, true ) ) {
-				$this->compress_and_send_webp();
-				return;
+				if ($this->try_to_compress_and_send_webp() ) {
+					return;
+				}
 			}
-
-			// Indirect conversion can fail
-			if ( in_array( 'webp_cwebp', $supported_newer_formats, true ) && $this->try_to_compress_and_send_webp_with_cwebp() ) {
-				return;
+			else if ( in_array( 'webp_cwebp', $supported_newer_formats, true ) ) {
+				if ( $this->try_to_compress_and_send_webp_with_cwebp() ) {
+					return;
+				}
 			}
 
 			if ( $this->lossless_input ) {

@@ -466,4 +466,17 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	public function testRotationIsStrippedForAvifWithoutStrip() {
 		$this->markTestIncomplete( 'Ensure AVIF images always have their metadata stripped. See equivalent webp test' );
 	}
+
+	/**
+	 * Trying to encode a webp image bigger than what the specs allow should not fail with errors
+	 */
+	public function testTooBigWebPFallsbackToTraditionalFormat() {
+		$data = $this->get_blogs_php_image(
+			'long-strip.png',
+			array( 'w' => '10' ),
+			array( 'ACCEPT' => 'image/webp' )
+		);
+		$this->assertImageFormat( $data, 'png' );
+		$this->assertImageDimensions( $data, 10, 17000 );
+	}
 }
