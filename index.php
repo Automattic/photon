@@ -335,15 +335,8 @@ foreach ( $img_proc->processed as $function_name ) {
 	do_action( 'bump_stats', $function_name );
 }
 
-switch ( $original_mime_type ) {
-	case 'image/png':
-		do_action( 'bump_stats', 'image_png' . ( 'image/webp' == $img_proc->mime_type ? '_as_webp' : '' ) );
-		do_action( 'bump_stats', 'png_bytes_saved', $img_proc->bytes_saved );
-		break;
-	case 'image/gif':
-		do_action( 'bump_stats', 'image_gif' );
-		break;
-	default:
-		do_action( 'bump_stats', 'image_jpeg' . ( 'image/webp' == $img_proc->mime_type ? '_as_webp' : '' ) );
-		do_action( 'bump_stats', 'jpg_bytes_saved', $img_proc->bytes_saved );
-}
+// Drop `image/`
+$original_type = substr( $original_mime_type, 6 );
+$final_type = substr( $img_proc->mime_type, 6 );
+do_action( 'bump_stats', "image_{$original_type}_as_{$final_type}" );
+do_action( 'bump_stats', "{$original_type}_bytes_saved", $img_proc->bytes_saved );
