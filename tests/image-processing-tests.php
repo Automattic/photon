@@ -479,4 +479,43 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$this->assertImageFormat( $data, 'png' );
 		$this->assertImageDimensions( $data, 10, 17000 );
 	}
+
+	public function dataAnimatedImageRequestsRespectClientCapabilities() {
+		return array(
+			array( 'anim.webp', 'image/webp', 'webp' ),
+			array( 'anim.webp', '', 'gif' ),
+			array( 'anim.gif', 'image/webp', 'webp' ),
+			array( 'anim.gif', '', 'gif' ),
+		);
+	}
+
+	/**
+	 * Animated gifs should be promoted to WebP when possible. Animated WebP should be converted to gifs when necessary
+	 *
+	 * @dataProvider dataAnimatedImageRequestsRespectClientCapabilities
+	 */
+	public function testAnimatedImageRequestsRespectClientCapabilities( $image, $accept_header, $expected_format ) {
+		if ( ! class_exists( 'Photon_OpenCV' ) ) {
+			$this->markTestSkipped( 'Test only works with photon-opencv' );
+		}
+
+		$data = $this->get_blogs_php_image(
+			$image,
+			array( 'w' => '64' ),
+			array( 'ACCEPT' => $accept_header ),
+		);
+		$this->assertImageFormat( $data, $expected_format );
+	}
+
+	/**
+	 * Animation incompatible with WebP should be returned as gif
+	 */
+	public function testAnimationIncompatibleWithWebPFallsBackToGif() {
+		$data = $this->get_blogs_php_image(
+			'long-anim.gif',
+			array( 'w' => '16500' ),
+			array( 'ACCEPT' => 'image/webp' ),
+		);
+		$this->assertImageFormat( $data, 'gif' );
+	}
 }

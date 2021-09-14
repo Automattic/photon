@@ -31,6 +31,8 @@ class Image_Processor {
 	private $_ALLOW_DIMS_CHAINING;
 	private $_AVIF_ENCODING_ENABLED;
 
+	private $_WEBP_LOSSLESS_COMPRESSION_EFFORT;
+
 	private $image = null;
 	private $image_data = null;
 	private $image_width = 0;
@@ -42,6 +44,7 @@ class Image_Processor {
 	private $original_exif = null;
 	private $orientation_hardcoded = false;
 	private $lossless_input = false;
+	private $animated_input = false;
 
 	public static $allowed_functions = array( 'w', 'h', 'crop',
 			'crop_offset', 'resize', 'fit', 'lb', 'ulb', 'filter',
@@ -62,20 +65,22 @@ class Image_Processor {
 	private $bytes_saved = 0;
 	private $icc_profile_removed_size = 0;
 	private $processed = array();
+	private $supported_formats = null;
 
 	function __construct() {
 		// These constants should be defined externally to override the defaults
-		$this->_JPG_MAX_QUALITY            = defined( 'JPG_MAX_QUALITY' ) ? JPG_MAX_QUALITY : 100;
-		$this->_PNG_MAX_QUALITY            = defined( 'PNG_MAX_QUALITY' ) ? PNG_MAX_QUALITY : 100;
-		$this->_PNG_ZLIB_COMPRESSION_LEVEL = defined( 'PNG_ZLIB_COMPRESSION_LEVEL' ) ? PNG_ZLIB_COMPRESSION_LEVEL : 2;
-		$this->_PNG_COMPRESSION_FILTER     = defined( 'PNG_COMPRESSION_FILTER' ) ? PNG_COMPRESSION_FILTER : 1;
-		$this->_WEBP_MAX_QUALITY           = defined( 'WEBP_MAX_QUALITY' ) ? WEBP_MAX_QUALITY : 100;
-		$this->_AVIF_MAX_QUALITY           = defined( 'AVIF_MAX_QUALITY' ) ? AVIF_MAX_QUALITY : 100;
-		$this->_AVIF_ENCODING_ENABLED      = defined( 'AVIF_ENCODING_ENABLED' ) ? AVIF_ENCODING_ENABLED : false;
-		$this->_UPSCALE_MAX_PIXELS         = defined( 'UPSCALE_MAX_PIXELS' ) ? UPSCALE_MAX_PIXELS : 1024;
-		$this->_UPSCALE_MAX_PIXELS_GIF     = defined( 'UPSCALE_MAX_PIXELS_GIF' ) ? UPSCALE_MAX_PIXELS_GIF : 1024;
-		$this->_IMAGE_MAX_WIDTH            = defined( 'IMAGE_MAX_WIDTH' ) ? IMAGE_MAX_WIDTH : 20000;
-		$this->_IMAGE_MAX_HEIGHT           = defined( 'IMAGE_MAX_HEIGHT' ) ? IMAGE_MAX_HEIGHT : 20000;
+		$this->_JPG_MAX_QUALITY                  = defined( 'JPG_MAX_QUALITY' ) ? JPG_MAX_QUALITY : 100;
+		$this->_PNG_MAX_QUALITY                  = defined( 'PNG_MAX_QUALITY' ) ? PNG_MAX_QUALITY : 100;
+		$this->_PNG_ZLIB_COMPRESSION_LEVEL       = defined( 'PNG_ZLIB_COMPRESSION_LEVEL' ) ? PNG_ZLIB_COMPRESSION_LEVEL : 2;
+		$this->_PNG_COMPRESSION_FILTER           = defined( 'PNG_COMPRESSION_FILTER' ) ? PNG_COMPRESSION_FILTER : 1;
+		$this->_WEBP_MAX_QUALITY                 = defined( 'WEBP_MAX_QUALITY' ) ? WEBP_MAX_QUALITY : 100;
+		$this->_AVIF_MAX_QUALITY                 = defined( 'AVIF_MAX_QUALITY' ) ? AVIF_MAX_QUALITY : 100;
+		$this->_AVIF_ENCODING_ENABLED            = defined( 'AVIF_ENCODING_ENABLED' ) ? AVIF_ENCODING_ENABLED : false;
+		$this->_UPSCALE_MAX_PIXELS               = defined( 'UPSCALE_MAX_PIXELS' ) ? UPSCALE_MAX_PIXELS : 1024;
+		$this->_UPSCALE_MAX_PIXELS_GIF           = defined( 'UPSCALE_MAX_PIXELS_GIF' ) ? UPSCALE_MAX_PIXELS_GIF : 1024;
+		$this->_IMAGE_MAX_WIDTH                  = defined( 'IMAGE_MAX_WIDTH' ) ? IMAGE_MAX_WIDTH : 20000;
+		$this->_IMAGE_MAX_HEIGHT                 = defined( 'IMAGE_MAX_HEIGHT' ) ? IMAGE_MAX_HEIGHT : 20000;
+		$this->_WEBP_LOSSLESS_COMPRESSION_EFFORT = defined( 'WEBP_LOSSLESS_COMPRESSION_EFFORT' ) ? WEBP_LOSSLESS_COMPRESSION_EFFORT : 0;
 
 		// Allow global image optimization disabling for server load management
 		$this->_DISABLE_IMAGE_OPTIMIZATIONS = defined( 'DISABLE_IMAGE_OPTIMIZATIONS' ) ? DISABLE_IMAGE_OPTIMIZATIONS  : false;
@@ -98,6 +103,8 @@ class Image_Processor {
 		// For example, if the query args are 'w=100&h=150' then, without chaining, only the first 'w' parameter
 		// change is applied, however with chaining enabled, first the width would be applied and then the height.
 		$this->_ALLOW_DIMS_CHAINING = defined( 'ALLOW_DIMS_CHAINING' ) ? ALLOW_DIMS_CHAINING : false;
+
+		$this->supported_formats = $this->get_supported_formats();
 	}
 
 	function __destruct() {
@@ -138,10 +145,8 @@ class Image_Processor {
 		if ( $this->_DISABLE_IMAGE_OPTIMIZATIONS ) {
 			header( "X-Optim-Disabled: true" );
 		}
-		if ( $this->_CWEBP && 'image/gif' != $this->mime_type ) {
-			// The Vary header must be sent for all non-GIF images if WEBP is enabled
-			header( 'Vary: Accept' );
-		}
+		// The Vary header must be sent, as images often get converted into other formats
+		header( 'Vary: Accept' );
 		if ( false !== $this->dpr_header_value ) {
 			header( 'Content-DPR: ' . $this->dpr_header_value );
 		}
@@ -196,20 +201,17 @@ class Image_Processor {
 		}
 	}
 
-	private function get_supported_newer_formats() {
+	private function get_supported_formats() {
 		if ( isset( $_SERVER['HTTP_ACCEPT'] ) ) {
 			$accept = explode( ',', $_SERVER['HTTP_ACCEPT'] );
 		} else {
 			$accept = array();
 		}
 
-		$formats = array();
+		$formats = array( 'jpeg', 'png', 'gif_indirect' );
 
-		// WebP encoding time is comparable to other other lossless formats,
-		// therefore it is only considered an optimization if lossy is an option
-		if ( ( ! $this->_DISABLE_IMAGE_OPTIMIZATIONS || 'image/webp' === $this->mime_type || $this->lossless_input ) &&
-			( ( isset( $_GET['webp'] ) && 1 == intval( $_GET['webp'] ) ) ||
-			in_array( 'image/webp', $accept, true ) ) ) {
+		if ( ( isset( $_GET['webp'] ) && 1 == intval( $_GET['webp'] ) ) ||
+			in_array( 'image/webp', $accept, true ) ) {
 
 			if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
 				$formats[] = 'webp';
@@ -220,10 +222,12 @@ class Image_Processor {
 		}
 		if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS &&
 			$this->_AVIF_ENCODING_ENABLED &&
-			! $this->_DISABLE_IMAGE_OPTIMIZATIONS &&
 			( ( isset( $_GET['avif'] ) && 1 == intval( $_GET['avif'] ) ) ||
 			in_array( 'image/avif', $accept, true ) ) ) {
 			$formats[] = 'avif';
+		}
+		if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
+			$formats[] = 'gif';
 		}
 
 		return $formats;
@@ -545,6 +549,20 @@ class Image_Processor {
 		readfile( $output );
 	}
 
+	private function directly_compress_and_send_gif() {
+		$output = tempnam( '/dev/shm/', 'pre-' );
+		register_shutdown_function( 'unlink', $output );
+
+		// Always hardcode exif orientation, as browsers don't support it
+		$this->maybe_hardcode_exif_orientation( 'all' );
+		$this->image->setimageformat( 'GIF' );
+		$this->image->writeimage( $output );
+
+		$this->mime_type = 'image/gif';
+		$this->send_headers( filesize( $output ) );
+		readfile( $output );
+	}
+
 	private function try_to_compress_and_send_webp() {
 		// Maximum dimensions defined in the official specs
 		if ( $this->image->getimagewidth() > 16383 || $this->image->getimageheight() > 16383 ) {
@@ -565,9 +583,16 @@ class Image_Processor {
 		$this->maybe_hardcode_exif_orientation( 'all' );
 
 		$this->image->setimageformat( 'WEBP' );
-		$this->image->setcompressionquality( $this->quality );
 		if ( $this->lossless_input || 100 === $requested_quality ) {
+			// Some encoders (e.g. libwebpmux) look at the quality value to determine how much effort to put into compressing the lossless image
+			$this->image->setcompressionquality( $this->_WEBP_LOSSLESS_COMPRESSION_EFFORT );
 			$this->image->setimageoption( 'WEBP', 'lossless', 'true' );
+		} else {
+			$this->image->setcompressionquality( $this->quality );
+		}
+
+		if ( ! $this->_DISABLE_IMAGE_OPTIMIZATIONS ) {
+			$this->image->setimageoption( 'WEBP', 'minimize_size', 'true' );  
 		}
 
 		try {
@@ -746,12 +771,11 @@ class Image_Processor {
 		return ( $this->_IMAGE_MAX_WIDTH > $w && $this->_IMAGE_MAX_HEIGHT > $h );
 	}
 
-	private function is_lossless_webp() {
+	private function get_webp_chunks() {
+		$chunks = array();
 		$len = strlen( $this->image_data );
 		for ( $offset = 12; $offset < $len - 8; ) {
-			if ( 'VP8L' === substr( $this->image_data, $offset, 4 ) ) {
-				return true;
-			}
+			$chunks[] = substr( $this->image_data, $offset, 4 );
 			$chunk_size = ord( $this->image_data[ $offset + 4 ] ) |
 				( ord( $this->image_data[ $offset + 5 ] ) << 8 ) |
 				( ord( $this->image_data[ $offset + 6 ] ) << 16 ) |
@@ -759,14 +783,29 @@ class Image_Processor {
 			$offset += $chunk_size + 8;
 		}
 
-		return false;
+		return $chunks;
+	}
+
+	private function is_lossless_webp( $chunks ) {
+		return in_array( 'VP8L', $chunks, true );
+	}
+
+	private function is_animated_webp( $chunks ) {
+		// Imperfect check. The ANIM chunk should be ignored if the animation
+		// flag is not set. This is, however, good enough, as encoders should be
+		// able to handle single frame animations, though there may be advantages
+		// in explicitly handling these via the static workflow.
+		return in_array( 'ANIM', $chunks, true );
 	}
 
 	public function load_image() {
 		if ( ! $this->image_data || ! $this->acceptable_dimensions() )
 			return false;
 
-		if ( 'GIF' === substr( $this->image_data, 0, 3 ) ) {
+		if ( 'GIF' === substr( $this->image_data, 0, 3 ) &&
+			( $this->_DISABLE_IMAGE_OPTIMIZATIONS || ! in_array( 'webp', $this->supported_formats, true ) ) ) {
+
+			// Only use the indirect flow if we aren't going to try to convert it to WebP
 			$this->image = new Gif_Image( $this->image_data );
 			$this->image->disable_zoom(); // zooming is handled in this class
 			if ( ! $this->send_etag_header )
@@ -775,6 +814,7 @@ class Image_Processor {
 			$this->mime_type = 'image/gif';
 			$this->image_width = $this->image->get_image_width();
 			$this->image_height = $this->image->get_image_height();
+			$this->animated_input = true;
 		} else {
 			try {
 				$backend_class = PHOTON_BACKEND_CLASS;
@@ -795,9 +835,15 @@ class Image_Processor {
 			} elseif ( 'bmp' == $this->image_format ) {
 				$this->mime_type = 'image/bmp';
 				$this->lossless_input = true;
+			} elseif ( 'gif' == $this->image_format ) {
+				$this->mime_type = 'image/gif';
+				$this->lossless_input = true;
+				$this->animated_input = true;
 			} elseif ( 'webp' == $this->image_format ) {
 				$this->mime_type = 'image/webp';
-				$this->lossless_input = $this->is_lossless_webp();
+				$webp_chunks = $this->get_webp_chunks();
+				$this->lossless_input = $this->is_lossless_webp( $webp_chunks );
+				$this->animated_input = $this->is_animated_webp( $webp_chunks );
 			} else {
 				$this->mime_type = 'application/octet-stream';
 			}
@@ -923,9 +969,10 @@ class Image_Processor {
 			case 'contrast':
 			case 'filter':
 			case 'smooth':
-				if ( 'image/gif' == $this->mime_type ) {
+				// Disabled for animated images
+				if ( 'Gif_Image' === get_class( $this->image ) ) {
 					$this->image->add_function( $arg, $val );
-				} else {
+				} else if ( ! $this->animated_input ) {
 					// Due to the fact that these functions require memory intensive conversions back and forth
 					// between the backend class and GD, we only allow them to be executed if the (roughly estimated)
 					// memory requirement for executing them will be less than the current script memory limit
@@ -944,16 +991,17 @@ class Image_Processor {
 				break;
 
 			case 'lb':
-				// letterboxing is not available for GIF images
-				if ( 'image/gif' != $this->mime_type && $this->letterbox( $val ) )
+				// letterboxing is not available for indirect GIF images
+				if ( 'Gif_Image' !== get_class( $this->image ) && $this->letterbox( $val ) ) {
 					$this->processed[] = 'letterbox';
+				}
 
 				unset( $args['lb'] );
 				break;
 
 			case 'ulb':
-				// unletterboxing is not available for GIF images
-				if ( 'image/gif' != $this->mime_type && 'true' == $val ) {
+				// unletterboxing is not available for indirect GIF images
+				if ( 'Gif_Image' !== get_class( $this->image ) && 'true' === $val ) {
 					// Due to the fact that these functions require memory intensive conversions back and forth
 					// between the backend class and GD, we only allow unletterboxing if the (roughly estimated) memory
 					// requirement will be less than the script memory limit
@@ -973,7 +1021,7 @@ class Image_Processor {
 			}
 		}
 
-		if ( 'image/gif' === $this->mime_type ) {
+		if ( 'Gif_Image' === get_class( $this->image ) ) {
 			if ( 0 == count( $this->processed ) ) {
 				// Unset the Gif_Image object to free some memory for the `echo` below
 				unset( $this->image );
@@ -996,26 +1044,31 @@ class Image_Processor {
 
 			$this->clear_and_normalize_profile();
 
-			$supported_newer_formats = $this->get_supported_newer_formats();
-
-			if ( in_array( 'avif', $supported_newer_formats, true ) ) {
+			if ( ! $this->animated_input && ! $this->_DISABLE_IMAGE_OPTIMIZATIONS && in_array( 'avif', $this->supported_formats, true ) ) {
 				$this->compress_and_send_avif();
 				return;
 			}
 
-			// WebP conversions can fail or be rejected, fallback straight to traditional formats
-			if ( in_array( 'webp', $supported_newer_formats, true ) ) {
-				if ($this->try_to_compress_and_send_webp() ) {
-					return;
+			// WebP encoding time is comparable to other other lossless formats,
+			// therefore it is only considered an optimization if lossy is an option
+			if ( ! $this->_DISABLE_IMAGE_OPTIMIZATIONS || 'image/webp' === $this->mime_type || $this->lossless_input ) {
+				// WebP conversions can fail or be rejected (e.g. they violate size limits), fallback to traditional formats
+				if ( in_array( 'webp', $this->supported_formats, true ) ) {
+					if ( $this->try_to_compress_and_send_webp() ) {
+						return;
+					}
 				}
-			}
-			else if ( in_array( 'webp_cwebp', $supported_newer_formats, true ) ) {
-				if ( $this->try_to_compress_and_send_webp_with_cwebp() ) {
-					return;
+				else if ( ! $this->animated_input && in_array( 'webp_cwebp', $this->supported_formats, true ) ) {
+					if ( $this->try_to_compress_and_send_webp_with_cwebp() ) {
+						return;
+					}
 				}
 			}
 
-			if ( $this->lossless_input ) {
+			if ( $this->animated_input && in_array( 'gif', $this->supported_formats, true ) ) {
+				// For simplicitly, proper animation fallback from WebP only happens if direct GIF encoding is supported
+				$this->directly_compress_and_send_gif();
+			} elseif ( $this->lossless_input ) {
 				$this->compress_and_send_png();
 			} else {
 				$this->compress_and_send_jpeg();
@@ -1046,7 +1099,7 @@ class Image_Processor {
 		if ( ! $this->valid_request( $new_w, $new_h ) )
 			return false;
 
-		if ( 'image/gif' == $this->mime_type ) {
+		if ( 'Gif_Image' === get_class( $this->image ) ) {
 			$this->image->add_function( 'resize_and_crop', ( $width . ',' . $height ) );
 			return true;
 		}
@@ -1095,7 +1148,7 @@ class Image_Processor {
 		if ( ! $this->valid_request( $new_w, $new_h ) )
 			return false;
 
-		if ( 'image/gif' == $this->mime_type ) {
+		if ( 'Gif_Image' === get_class( $this->image ) ) {
 			$this->image->add_function( 'crop_offset', ( $s_x . ',' . $s_y . ',' . $new_w . ',' . $new_h ) );
 			return true;
 		}
@@ -1116,7 +1169,7 @@ class Image_Processor {
 			return false;
 		}
 
-		if ( 'image/gif' == $this->mime_type ) { // the GIF class processes internally
+		if ( 'Gif_Image' === get_class( $this->image ) ) { // the GIF class processes internally
 			$this->image->add_function( 'resize_and_crop', ( $new_w . ',' . $new_h ) );
 			return true;
 		}
@@ -1166,7 +1219,7 @@ class Image_Processor {
 			return false;
 		}
 
-		if ( 'image/gif' == $this->mime_type ) { // the GIF class processes internally
+		if ( 'Gif_Image' === get_class( $this->image ) ) { // the GIF class processes internally
 			$this->image->add_function( 'fit_in_box', ( $requested_w . ',' . $requested_h ) );
 			return true;
 		}
@@ -1219,7 +1272,7 @@ class Image_Processor {
 		if ( ! $this->valid_request( $new_w, $new_h ) )
 			return false;
 
-		if ( 'image/gif' == $this->mime_type ) {
+		if ( 'Gif_Image' === get_class( $this->image ) ) {
 			$this->image->add_function( 'set_width', $new_w );
 			return true;
 		}
@@ -1248,7 +1301,7 @@ class Image_Processor {
 		if ( ! $this->valid_request( $new_w, $new_h ) )
 			return false;
 
-		if ( 'image/gif' == $this->mime_type ) {
+		if ( 'Gif_Image' === get_class( $this->image ) ) {
 			$this->image->add_function( 'set_height', $new_h );
 			return true;
 		}
