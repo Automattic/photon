@@ -518,4 +518,15 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		);
 		$this->assertImageFormat( $data, 'gif' );
 	}
+
+	/**
+	 * Ensure lossy transparent images are not losing their alpha when fallback formats are necessary
+	 */
+	public function testLossyTransparentWebpFallsbackToPNG() {
+		$data = $this->get_blogs_php_image(
+			'lossy-transp.webp',
+			array( 'w' => '200' ),
+		);
+		$this->assertImageFormat( $data, 'png' );
+	}
 }

@@ -1068,7 +1068,7 @@ class Image_Processor {
 			if ( $this->animated_input && in_array( 'gif', $this->supported_formats, true ) ) {
 				// For simplicitly, proper animation fallback from WebP only happens if direct GIF encoding is supported
 				$this->directly_compress_and_send_gif();
-			} elseif ( $this->lossless_input ) {
+			} elseif ( $this->lossless_input || $this->image_has_transparency ) {
 				$this->compress_and_send_png();
 			} else {
 				$this->compress_and_send_jpeg();
