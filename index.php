@@ -212,6 +212,7 @@ function fetch_raw_data( $url, $timeout = 10, $connect_timeout = 3, $max_redirs 
 		CURLOPT_FOLLOWLOCATION       => false,
 		CURLOPT_DNS_USE_GLOBAL_CACHE => false,
 		CURLOPT_RESOLVE              => array( $parsed['host'] . ':' . $port . ':' . $ip ),
+		CURLOPT_HTTPHEADER           => array( 'Accept: image/webp' ),
 		CURLOPT_HEADERFUNCTION       => function( $ch, $header ) {
 			if ( preg_match( '/^Content-Length:\s*(\d+)$/i', rtrim( $header ), $matches ) ) {
 				if ( $matches[1] > $GLOBALS['remote_image_max_size'] ) {
