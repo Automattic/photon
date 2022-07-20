@@ -875,7 +875,7 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 
 		public function get_image_blob() {
 			$gm = $this->gif_header;
-			$gm[10] = ord( $gm[10] ) & 0x7F;
+			$gm[10] = chr( ord( $gm[10] ) & 0x7F );
 			$i_bytes = $this->int_raw( round( ( $this->crop ? $this->crop_width : $this->int_w ) * $this->resize_ratios[0] ) ? : 1 );
 			$gm[6] = $i_bytes[0];
 			$gm[7] = $i_bytes[1];
