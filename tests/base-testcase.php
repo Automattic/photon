@@ -146,9 +146,13 @@ abstract class PhotonBaseTestcase extends PHPUnit\Framework\TestCase {
 			$extra_headers .= '$_SERVER[' . var_export( $key, true ) . ']=' . var_export( $value, true ) . ';';
 		}
 
+		$php_command = getenv( 'PHOTON_TESTS_PHP_COMMAND' );
+		if ( false === $php_command ) {
+			$php_command = 'php';
+		}
 		ob_start();
 		passthru(
-			'echo | php -B ' .
+			"echo | $php_command -B " .
 			escapeshellarg(
 				"require_once '" . dirname( __DIR__ ) . '/plugin.php' . "';" .
 				'global $num_appended_bytes; $num_appended_bytes = ' . (int) $num_appended_bytes . ';' .
