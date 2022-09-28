@@ -93,25 +93,37 @@ if ( ! defined( 'UPSCALE_MAX_PIXELS_GIF' ) )
 	define( 'UPSCALE_MAX_PIXELS_GIF', 1000 );
 
 // Implicit configuration
-if ( file_exists( '/usr/local/bin/optipng' ) && ! defined( 'DISABLE_IMAGE_OPTIMIZATIONS' ) )
-	define( 'OPTIPNG', '/usr/local/bin/optipng' );
-else
-	define( 'OPTIPNG', false );
+if ( ! defined( 'OPTIPNG' ) ) {
+	if ( file_exists( '/usr/local/bin/optipng' ) && ! defined( 'DISABLE_IMAGE_OPTIMIZATIONS' ) ) {
+		define( 'OPTIPNG', '/usr/local/bin/optipng' );
+	} else {
+		define( 'OPTIPNG', false );
+	}
+}
 
-if ( file_exists( '/usr/local/bin/pngquant' ) && ! defined( 'DISABLE_IMAGE_OPTIMIZATIONS' ) )
-	define( 'PNGQUANT', '/usr/local/bin/pngquant' );
-else
-	define( 'PNGQUANT', false );
+if ( ! defined( 'PNGQUANT' ) ) {
+	if ( file_exists( '/usr/local/bin/pngquant' ) && ! defined( 'DISABLE_IMAGE_OPTIMIZATIONS' ) ) {
+		define( 'PNGQUANT', '/usr/local/bin/pngquant' );
+	} else {
+		define( 'PNGQUANT', false );
+	}
+}
 
-if ( file_exists( '/usr/local/bin/cwebp' ) && ! defined( 'DISABLE_IMAGE_OPTIMIZATIONS' ) )
-	define( 'CWEBP', '/usr/local/bin/cwebp' );
-else
-	define( 'CWEBP', false );
+if ( ! defined( 'CWEBP' ) ) {
+	if ( file_exists( '/usr/local/bin/cwebp' ) && ! defined( 'DISABLE_IMAGE_OPTIMIZATIONS' ) ) {
+		define( 'CWEBP', '/usr/local/bin/cwebp' );
+	} else {
+		define( 'CWEBP', false );
+	}
+}
 
-if ( file_exists( '/usr/local/bin/jpegoptim' ) && ! defined( 'DISABLE_IMAGE_OPTIMIZATIONS' ) )
-	define( 'JPEGOPTIM', '/usr/local/bin/jpegoptim' );
-else
-	define( 'JPEGOPTIM', false );
+if ( ! defined( 'JPEGOPTIM' ) ) {
+	if ( file_exists( '/usr/local/bin/jpegoptim' ) && ! defined( 'DISABLE_IMAGE_OPTIMIZATIONS' ) ) {
+		define( 'JPEGOPTIM', '/usr/local/bin/jpegoptim' );
+	} else {
+		define( 'JPEGOPTIM', false );
+	}
+}
 
 require dirname( __FILE__ ) . '/class-image-processor.php';
 

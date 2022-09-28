@@ -91,7 +91,7 @@ abstract class PhotonBaseTestcase extends PHPUnit\Framework\TestCase {
 	 * @param string $rotation   Rotation to verify.
 	 */
 	protected function assertRotation( $image_data, $rotation ) {
-		$file = tempnam( '/dev/shm/', 'exif-' );
+		$file = tempnam( sys_get_temp_dir(), 'exif-' );
 		register_shutdown_function( 'unlink', $file );
 		file_put_contents( $file, $image_data );
 		// exif_read_data() does not support webp. Therefore we rely on external tools
