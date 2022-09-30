@@ -55,6 +55,7 @@ class Image_Processor {
 	private $upscale = null;
 	private $quality = null;
 	private $norm_color_profile = true;
+	public $send_last_modified_header = true;
 	private $send_nosniff_header = true;
 	public $use_client_hints = false;
 	private $dpr_header_value = false;
@@ -124,7 +125,10 @@ class Image_Processor {
 			header( 'Content-Length: ' . $file_size );
 
 		header( 'Content-Type: ' . $this->mime_type );
-		header( 'Last-Modified: ' . gmdate( 'D, d M Y H:i:s', time() ) . ' GMT' );
+
+		if ( $this->send_last_modified_header ) {
+			header( 'Last-Modified: ' . gmdate( 'D, d M Y H:i:s', time() ) . ' GMT' );
+		}
 
 		if ( $this->image_max_age ) {
 			header( 'Expires: ' . gmdate( 'D, d M Y H:i:s', time() + $this->image_max_age ) . ' GMT' );
@@ -134,10 +138,10 @@ class Image_Processor {
 			header( 'Link: <' . $this->canonical_url . '>; rel="canonical"' );
 		}
 		if ( $this->send_nosniff_header ) {
-			header( 'X-Content-Type-Options: nosniff' );
+			header( 'X-Content-Type-Options: nosniff', false );
 		}
 		if ( $this->send_etag_header && $file_size ) {
-			header( 'ETag: "' . substr( md5( $file_size . '.' . time() ), 0, 16 ) . '"' );
+			header( 'ETag: "' . substr( md5( $file_size . '.' . time() ), 0, 16 ) . '"', false );
 		}
 		if ( 0 < $this->bytes_saved ) {
 			header( 'X-Bytes-Saved: ' . $this->bytes_saved );
