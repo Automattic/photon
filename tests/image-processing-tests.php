@@ -529,4 +529,13 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		);
 		$this->assertImageFormat( $data, 'png' );
 	}
+
+	/**
+	 * Tests that the resize and zoom conbination won't fatal for bad values
+	 */
+	public function testInvalidZoomAndResizeDoesntFatal() {
+		// Implicit assertion in method
+		$data = $this->get_blogs_php_image( 'foto777-titolo.jpg',
+			array( 'resize' => 'onehundred,notanumber', 'zoom' => '2' ));
+	}
 }

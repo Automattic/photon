@@ -1365,7 +1365,7 @@ class Image_Processor {
 				break;
 			case 'fit' :
 			case 'resize' :
-				list( $width, $height ) = explode( ',', $arguments );
+				list( $width, $height ) = array_map( 'intval', explode( ',', $arguments ) );
 				$new_width = $width * $zoom;
 				$new_height = $height * $zoom;
 				// Avoid dimensions larger than original.
