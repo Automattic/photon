@@ -502,9 +502,15 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 			while ( self::GIF_BLOCK_IMAGE_DESCRIPTOR != ord( $str_img[ $offset ] ) ) {
 				if ( self::GIF_EXT_GRAPHIC_CONTROL == ord( $str_img[ $offset + 1 ] ) &&
 					$this->frame_array[$index]->transp ) {
-						$str_img[ $offset + 3 ] = $this->gn_fld[ $index ];
-						$str_img[ $offset + 4 ] = $this->dl_frmf[ $index ];
-						$str_img[ $offset + 5 ] = $this->dl_frms[ $index ];
+						if ( ! empty( $this->gn_fld[ $index ] ) ) {
+							$str_img[ $offset + 3 ] = $this->gn_fld[ $index ];
+						}
+						if ( ! empty( $this->dl_frmf[ $index ] ) ) {
+							$str_img[ $offset + 4 ] = $this->dl_frmf[ $index ];
+						}
+						if ( ! empty( $this->dl_frms[ $index ] ) ) {
+							$str_img[ $offset + 5 ] = $this->dl_frms[ $index ];
+						}
 				}
 				$sum = 2;
 				while ( 0x00 != ( $lc_i = ord( $str_img[ $offset + $sum ] ) ) )
