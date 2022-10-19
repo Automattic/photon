@@ -995,8 +995,8 @@ class Image_Processor {
 				break;
 
 			case 'lb':
-				// letterboxing is not available for indirect GIF images
-				if ( 'Gif_Image' !== get_class( $this->image ) && $this->letterbox( $val ) ) {
+				// letterboxing is not available for animated images
+				if ( ! $this->animated_input && $this->letterbox( $val ) ) {
 					$this->processed[] = 'letterbox';
 				}
 
@@ -1004,8 +1004,8 @@ class Image_Processor {
 				break;
 
 			case 'ulb':
-				// unletterboxing is not available for indirect GIF images
-				if ( 'Gif_Image' !== get_class( $this->image ) && 'true' === $val ) {
+				// unletterboxing is not available for animated images
+				if ( ! $this->animated_input && 'true' === $val ) {
 					// Due to the fact that these functions require memory intensive conversions back and forth
 					// between the backend class and GD, we only allow unletterboxing if the (roughly estimated) memory
 					// requirement will be less than the script memory limit
