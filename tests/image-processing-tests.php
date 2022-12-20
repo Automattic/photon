@@ -222,10 +222,6 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	 * @dataProvider dataLargeGifsAreRejectedAccordingToMemoryLimit
 	 */
 	public function testLargeGifsAreRejectedAccordingToMemoryLimit( $image, $params, $num_appended_bytes, $mem_limit, $should_be_processed ) {
-		if ( false !== phpversion( 'photon-opencv' ) ) {
-			$this->markTestSkipped( 'Photon-OpenCV doesn\'t consume PHP memory for processing GIFs' );
-		}
-
 		$data = $this->get_blogs_php_image( $image, $params, array(), array( "-dmemory_limit=$mem_limit" ), $num_appended_bytes );
 		if ( $should_be_processed ) {
 			$this->assertStringStartsWith( 'GIF', $data );

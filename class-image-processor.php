@@ -807,7 +807,9 @@ class Image_Processor {
 			return false;
 
 		if ( 'GIF' === substr( $this->image_data, 0, 3 ) &&
-			! in_array( 'gif', $this->supported_formats, true ) ) {
+			( $this->_DISABLE_IMAGE_OPTIMIZATIONS || ! in_array( 'webp', $this->supported_formats, true ) ) ) {
+
+			// Only use the indirect flow if we aren't going to try to convert it to WebP
 			$this->image = new Gif_Image( $this->image_data );
 			$this->image->disable_zoom(); // zooming is handled in this class
 			if ( ! $this->send_etag_header )
