@@ -65,6 +65,25 @@ $remote_image_max_size = apply_filters( 'remote_image_max_size', 55 * 1024 * 102
  * PHOTON__ALLOW_QUERY_STRINGS: Append the string found in the 'q' query string parameter as the query string of the remote URL
  */
 $origin_domain_exceptions = apply_filters( 'origin_domain_exceptions', array() );
+/**
+ * Allow header auth for finer grained options managing
+ *
+ * Expected return format:
+ * array( 'username' => 'user1', 'capabilities' => array( 'cap1', 'cap2' ) )
+ */
+$http_header_auth = array();
+if ( ! empty( $_SERVER['HTTP_X_PHOTON_AUTHENTICATION'] ) ) {
+	$http_header_auth = apply_filters( 'http_header_auth', array(), $_SERVER['HTTP_X_PHOTON_AUTHENTICATION'] );
+	if ( ! empty( $http_header_auth['username'] ) ) {
+		do_action( 'bump_stats', 'auth_' . $http_header_auth['username'] );
+	} else {
+		do_action( 'bump_stats', 'auth_invalid' );
+	}
+}
+
+function check_header_auth_capabilities( $permission ) {
+	return ! empty( $GLOBALS['http_header_auth']['capabilities'] ) && in_array( $permission, $GLOBALS['http_header_auth']['capabilities'], true );
+}
 
 // If unprocessed origin images should cached by a Photon-enabled CDN, then the CDN's base URL should be returned by the filter
 $origin_image_cdn_url = apply_filters( 'origin_image_cdn_url', false );
@@ -173,10 +192,8 @@ function fetch_raw_data( $url, $timeout = 10, $connect_timeout = 3, $max_redirs 
 
 	if ( PHOTON__ALLOW_QUERY_STRINGS && isset( $parsed['query'] ) ) {
 		$host = strtolower( $parsed['host'] );
-		if ( array_key_exists( $host, $GLOBALS['origin_domain_exceptions'] ) ) {
-			if ( $GLOBALS['origin_domain_exceptions'][$host] ) {
-				$url .= '?' . $parsed['query'];
-			}
+		if ( ! empty( $GLOBALS['origin_domain_exceptions'][ $host ] ) || check_header_auth_capabilities( 'allow_query_params' ) === true ) {
+			$url .= '?' . $parsed['query'];
 		}
 	}
 
