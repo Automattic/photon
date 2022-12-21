@@ -193,7 +193,11 @@ function fetch_raw_data( $url, $timeout = 10, $connect_timeout = 3, $max_redirs 
 	if ( PHOTON__ALLOW_QUERY_STRINGS && isset( $parsed['query'] ) ) {
 		$host = strtolower( $parsed['host'] );
 		if ( ! empty( $GLOBALS['origin_domain_exceptions'][ $host ] ) || check_header_auth_capabilities( 'allow_query_params' ) === true ) {
-			$url .= '?' . $parsed['query'];
+			if ( $fetch_from_origin_cdn ) {
+				$url .= '?q=' . urlencode( $parsed['query'] );
+			} else {
+				$url .= '?' . $parsed['query'];
+			}
 		}
 	}
 
