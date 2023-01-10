@@ -122,10 +122,7 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 			$this->parse_frames();
 
 			$buffer_add = '';
-			while ( self::GIF_BLOCK_END != ord( $this->gif[ $this->ptr ] ) ) {
-				if ( $this->ptr >= $this->max_len ) {
-					$this->error_and_die( '400 Bad Request', 'unable to process the image data' );
-				}
+			while ( $this->ptr < $this->max_len && self::GIF_BLOCK_END != ord( $this->gif[ $this->ptr ] ) ) {
 				switch ( ord( $this->gif[ $this->ptr + 1 ] ) ) {
 					case self::GIF_EXT_COMMENT:
 						$sum = 2;
@@ -215,18 +212,19 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 
 		private function parse_frames() {
 			$buffer = '';
-			while ( self::GIF_BLOCK_END != ord( $this->gif[ $this->ptr ] ) ) {
+			while ( $this->ptr < $this->max_len && self::GIF_BLOCK_END != ord( $this->gif[ $this->ptr ] ) ) {
 				$gr_mod = '';
 				$this->frame_count++;
 
-				while ( self::GIF_BLOCK_IMAGE_DESCRIPTOR != ord( $this->gif[ $this->ptr ] ) ) {
-					if ( self::GIF_BLOCK_END == ord( $this->gif[ $this->ptr ] ) ) {
+				while ( true ) {
+					if ( $this->ptr >= $this->max_len || self::GIF_BLOCK_END == ord( $this->gif[ $this->ptr ] ) ) {
 						$this->frame_count--;
 						continue 2;
 					}
-					if ( $this->ptr >= $this->max_len ) {
-						$this->error_and_die( '400 Bad Request', 'unable to process the image data' );
+					if ( self::GIF_BLOCK_IMAGE_DESCRIPTOR == ord( $this->gif[ $this->ptr ] ) ) {
+						break;
 					}
+
 					switch ( ord( $this->gif[ $this->ptr + 1 ] ) ) {
 						case self::GIF_EXT_GRAPHIC_CONTROL:
 							$this->gn_fld[]  = $this->gif[ $this->ptr + 3 ];
