@@ -573,6 +573,12 @@ class Image_Processor {
 			return false;
 		}
 
+		// Since webp conversion is memory hungry, allow clients to decide whether to use it based on image dimensions.
+		$allowed = apply_filters( 'webp_dimensions_cutoff', true, $this->image->getimagewidth(), $this->image->getimageheight() );
+		if ( $allowed !== true ) {
+			return false;
+		}
+
 		$output = tempnam( '/dev/shm/', 'pre-' );
 		register_shutdown_function( 'unlink', $output );
 
