@@ -156,24 +156,31 @@ class Image_Processor {
 		}
 	}
 
+	private function replace_file_if_smaller( $file, $candidate ) {
+		clearstatcache();
+		$file_size      = filesize( $file );
+		$candidate_size = filesize( $candidate );
+
+		if ( $candidate_size < $file_size ) {
+			copy( $candidate, $file );
+		}
+	}
+
 	private function pngcrush( $file ) {
 		$transformed = tempnam( '/dev/shm/', 'crush-post-' );
-		$cmd = $this->_PNGCRUSH . " $file $transformed 2>&1";
+		register_shutdown_function( 'unlink', $transformed );
+
+		$cmd = $this->_PNGCRUSH . ' ' . escapeshellarg( $file ) . ' ' . escapeshellarg( $transformed ) . ' 2>&1';
 		exec( $cmd, $o, $e );
 
-		if ( $e == 0 && file_exists( $transformed ) ) {
-			rename( $transformed, $file );
-		} else {
-			@unlink( $transformed );
+		if ( $e === 0 ) {
+			$this->replace_file_if_smaller( $file, $transformed );
 		}
 	}
 
 	private function optipng( $file, $flags = '' ) {
-		$transformed = tempnam( '/dev/shm/', 'tran-opti-' );
-		if ( ! copy( $file, $transformed ) ) {
-			@unlink( $transformed );
-			return;
-		}
+		$transformed = tempnam( '/dev/shm/', 'opti-post-' );
+		register_shutdown_function( 'unlink', $transformed );
 
 		$cmd = $this->_OPTIPNG;
 
@@ -182,26 +189,37 @@ class Image_Processor {
 			$cmd .= ' -strip all';
 		}
 
-		$cmd .= " $flags $transformed >/dev/null 2>&1";
-
+		$cmd .= " $flags -clobber -force -out " . escapeshellarg( $transformed ) . ' ' . escapeshellarg( $file ) . ' >/dev/null 2>&1';
 		exec( $cmd, $o, $e );
 
-		if ( $e == 0 && file_exists( $transformed ) ) {
-			rename( $transformed, $file );
-		} else {
-			@unlink( $transformed );
+		if ( $e === 0 ){
+			$this->replace_file_if_smaller( $file, $transformed );
+		}
+	}
+
+	private function pngquant( $file, $flags = '' ) {
+		$transformed = tempnam( '/dev/shm/', 'quant-post' );
+		register_shutdown_function( 'unlink', $transformed );
+
+		$cmd = $this->_PNGQUANT;
+
+		$cmd .= " $flags -f -o " . escapeshellarg( $transformed ) . ' ' . escapeshellarg( $file );
+		exec( $cmd, $o, $e );
+
+		if ( $e === 0 ){
+			$this->replace_file_if_smaller( $file, $transformed );
 		}
 	}
 
 	private function jpegtran( $file ) {
 		$transformed = tempnam( '/dev/shm/', 'tran-post-' );
-		$cmd = $this->_JPEGTRAN . " -copy all -optimize -progressive -outfile $transformed $file 2>&1";
+		register_shutdown_function( 'unlink', $transformed );
+
+		$cmd = $this->_JPEGTRAN . ' -copy all -optimize -progressive -outfile ' . escapeshellarg( $transformed ) . ' ' . escapeshellarg( $file ) . ' 2>&1';
 		exec( $cmd, $o, $e );
 
-		if ( $e == 0 && file_exists( $transformed ) ) {
-			rename( $transformed, $file );
-		} else {
-			@unlink( $transformed );
+		if ( $e === 0 ) {
+			$this->replace_file_if_smaller( $file, $transformed );
 		}
 	}
 
@@ -238,7 +256,9 @@ class Image_Processor {
 	}
 
 	private function cwebp( $file ) {
-		$transformed = tempnam( '/dev/shm/', 'tran-webp-' );
+		$transformed = tempnam( '/dev/shm/', 'webp-post-' );
+		register_shutdown_function( 'unlink', $transformed );
+
 		$cmd = "{$this->_CWEBP} -quiet";
 		// Max quality defaults to lossless if the oriinal image is not lossy
 		if ( $this->lossless_input || 100 === $this->quality )
@@ -282,21 +302,18 @@ class Image_Processor {
 		$cmd .= " -q $quality -o $transformed $file";
 		exec( $cmd, $o, $e );
 
-		if ( $e == 0 && file_exists( $transformed ) ) {
-			rename( $transformed, $file );
-			return true;
-		} else {
-			@unlink( $transformed );
+		if ( $e !== 0 ) {
 			return false;
 		}
+
+		copy( $transformed, $file );
+		return true;
 	}
 
 	private function jpegoptim( $file ) {
-		$transformed = tempnam( '/dev/shm/', 'tran-jopt-' );
-		if ( ! copy( $file, $transformed ) ) {
-			@unlink( $transformed );
-			return false;
-		}
+		$transformed = tempnam( '/dev/shm/', 'jopt-post-' );
+		register_shutdown_function( 'unlink', $transformed );
+		copy( $file, $transformed );
 
 		$strip = $_GET['strip'] ?? false;
 
@@ -312,15 +329,11 @@ class Image_Processor {
 				$cmd .= ' -f --strip-icc';
 				break;
 		}
-		$cmd .= " -p $transformed";
+		$cmd .= ' -p ' . escapeshellarg( $transformed );
 		exec( $cmd, $o, $e );
 
-		if ( $e == 0 && file_exists( $transformed ) ) {
-			rename( $transformed, $file );
-			return true;
-		} else {
-			@unlink( $transformed );
-			return false;
+		if ( $e === 0 ) {
+			$this->replace_file_if_smaller( $file, $transformed );
 		}
 	}
 
@@ -467,9 +480,10 @@ class Image_Processor {
 		$o_size = filesize( $output );
 
 		if ( $this->_PNGQUANT ) {
-			exec( $this->_PNGQUANT . " --speed 5 --quality={$this->quality}-100 -f -o $output $output" );
-			if ( $this->_OPTIPNG )
+			$this->pngquant( $output, "--speed 5 --quality={$this->quality}-100" );
+			if ( $this->_OPTIPNG ) {
 				$this->optipng( $output, '-o1' );
+			}
 		} else if ( $this->_PNGCRUSH ) {
 			$this->pngcrush( $output );
 		} else if ( $this->_OPTIPNG )  {
@@ -510,9 +524,7 @@ class Image_Processor {
 
 		$o_size = filesize( $output );
 		if ( $this->_JPEGOPTIM ) {
-			if ( false === $this->jpegoptim( $output ) ) {
-				$this->image->writeimage( $output );
-			}
+			$this->jpegoptim( $output );
 		} else if ( $this->_JPEGTRAN ) {
 			$this->jpegtran( $output );
 		}
