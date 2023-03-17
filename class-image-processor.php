@@ -67,6 +67,7 @@ class Image_Processor {
 	private $icc_profile_removed_size = 0;
 	private $processed = array();
 	private $supported_formats = null;
+	private $inverted_axis = false;
 
 	function __construct() {
 		// These constants should be defined externally to override the defaults
@@ -359,13 +360,19 @@ class Image_Processor {
 		return $this->original_exif;
 	}
 
-	private function get_orientation_from_exif( $exif ) {
-		if ( false === $exif || ! isset( $exif[ 'Orientation' ] ) ) {
-			return array( 'degrees' => 0, 'flopped' => false );
+	private function get_orientation() {
+		if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
+			$orientation = $this->image->getimageorientation();
+		} else {
+			$exif = $this->get_original_exif();
+			if ( false !== $exif && isset( $exif['Orientation'] ) ) {
+				$orientation = $exif['Orientation'];
+			} else {
+				$orientation = 0;
+			}
 		}
 
-		$degrees = 0;
-		switch( $exif[ 'Orientation' ] ) {
+		switch( $orientation ) {
 			case 3:
 			case 4:
 				$degrees = 180;
@@ -378,9 +385,13 @@ class Image_Processor {
 			case 8:
 				$degrees = 270;
 				break;
+
+			default:
+				$degrees = 0;
+				break;
 		}
 
-		$flopped = in_array( $exif[ 'Orientation' ], array( 2, 4, 5, 7 ), true );
+		$flopped = in_array( $orientation, array( 2, 4, 5, 7 ), true );
 
 		return array( 'degrees' => $degrees, 'flopped' => $flopped );
 	}
@@ -399,7 +410,7 @@ class Image_Processor {
 			$this->image->autoorientimage( constant( PHOTON_BACKEND_CLASS . '::ORIENTATION_UNDEFINED' ) );
 		}
 		else {
-			$orientation = $this->get_orientation_from_exif( $this->get_original_exif() );
+			$orientation = $this->get_orientation();
 			if ( 0 !== $orientation[ 'degrees' ] ) {
 				$this->image->rotateimage( 'black', $orientation[ 'degrees' ] );
 			}
@@ -880,6 +891,12 @@ class Image_Processor {
 				constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_PALETTEMATTE' ),
 				constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_COLORSEPARATIONMATTE' ),
 			) );
+
+
+			$orientation = $this->get_orientation();
+			if ( 90 === $orientation['degrees'] || 270 === $orientation['degrees'] ) {
+				$this->inverted_axis = true;
+			}
 		}
 		return true;
 	}
@@ -1099,6 +1116,12 @@ class Image_Processor {
 	}
 
 	public function crop( $width, $height ) {
+		if ( $this->inverted_axis ) {
+			$tmp = $width;
+			$width = $height;
+			$height = $tmp;
+		}
+
 		// crop the largest possible portion of the original image
 		$aspect_ratio = $this->image_width / $this->image_height;
 		$new_w = min( $width, $this->image_width );
@@ -1139,6 +1162,16 @@ class Image_Processor {
 	}
 
 	public function crop_offset( $x, $y, $width, $height ) {
+		if ( $this->inverted_axis ) {
+			$tmp = $x;
+			$x = $y;
+			$y = $tmp;
+
+			$tmp = $width;
+			$width = $height;
+			$height = $tmp;
+		}
+
 		// crop using the offsets
 		if ( substr( $width, -2 ) == 'px' )
 			$new_w = max( 0, min( $this->image_width, intval( $width ) ) );
@@ -1166,6 +1199,36 @@ class Image_Processor {
 		if ( $new_w > $this->image_width - $s_x ) $new_w = $this->image_width - $s_x;
 		if ( $new_h > $this->image_height - $s_y ) $new_h = $this->image_height - $s_y;
 
+		$orientation = $this->get_orientation();
+		switch ( $orientation['degrees'] ) {
+			case 90:
+				$flipped_x = false;
+				$flipped_y = ! $orientation['flopped'];
+				break;
+
+			case 180:
+				$flipped_x = ! $orientation['flopped'];
+				$flipped_y = true;
+				break;
+
+			case 270:
+				$flipped_x = true;
+				$flipped_y = $orientation['flopped'];
+				break;
+
+			default:
+				$flipped_x = $orientation['flopped'];
+				$flipped_y = false;
+				break;
+		}
+
+		if ( $flipped_x ) {
+			$s_x = $this->image_width - $s_x - $new_w;
+		}
+		if ( $flipped_y ) {
+			$s_y = $this->image_height - $s_y - $new_h;
+		}
+
 		// checks params and skips this transformation if it is found to be out of bounds
 		if ( ! $this->valid_request( $new_w, $new_h ) )
 			return false;
@@ -1182,6 +1245,12 @@ class Image_Processor {
 	}
 
 	public function resize( $width, $height ) {
+		if ( $this->inverted_axis ) {
+			$tmp = $width;
+			$width = $height;
+			$height = $tmp;
+		}
+
 		$new_w = intval( $width );
 		$new_h = intval( $height );
 
@@ -1232,6 +1301,12 @@ class Image_Processor {
 	}
 
 	public function fit( $width, $height ) {
+		if ( $this->inverted_axis ) {
+			$tmp = $width;
+			$width = $height;
+			$height = $tmp;
+		}
+
 		$new_w = $requested_w = abs( intval( $width ) );
 		$new_h = $requested_h = abs( intval( $height ) );
 
@@ -1283,7 +1358,11 @@ class Image_Processor {
 	public function set_width( $width ) {
 		$width = intval( $width );
 
-		$ratio = $this->image_width / $width;
+		if ( $this->inverted_axis ) {
+			$ratio = $this->image_height / $width;
+		} else {
+			$ratio = $this->image_width / $width;
+		}
 		if ( 0 == $ratio )
 			return false;
 
@@ -1312,7 +1391,11 @@ class Image_Processor {
 	public function set_height( $height ) {
 		$height = intval( $height );
 
-		$ratio = $this->image_height / $height;
+		if ( $this->inverted_axis ) {
+			$ratio = $this->image_width / $height;
+		} else {
+			$ratio = $this->image_height / $height;
+		}
 		if ( 0 == $ratio )
 			return false;
 
@@ -1412,7 +1495,13 @@ class Image_Processor {
 
 	private function unletterbox() {
 		$img_effect = new Image_Effect( 'optimized', $this->mime_type );
-		$img_effect->optimized_to_gd( $this->image );
+		$gd_image = imagecreatefromstring( $this->image->getimageblob() );
+
+		if ( $this->inverted_axis ) {
+			$orientation = $this->get_orientation();
+			// Floppedness is irrelevant for finding the letterbox
+			$gd_image = imagerotate( $gd_image, $orientation['degrees'], 0 );
+		}
 
 		// confirm the image is letterboxed and then sample the color
 		// and use that color to search for the dims we need to crop
@@ -1420,8 +1509,8 @@ class Image_Processor {
 		$lb_green = -1;
 		$lb_blue = -1;
 
-		for ( $w = 0; $w < $this->image_width; $w++ ) {
-			$rgb = imagecolorat( $this->image, $w, 0 );
+		for ( $w = 0; $w < imagesx( $gd_image ); $w++ ) {
+			$rgb = imagecolorat( $gd_image, $w, 0 );
 			$r = ( $rgb >> 16 ) & 0xFF;
 			$g = ( $rgb >> 8 ) & 0xFF;
 			$b = $rgb & 0xFF;
@@ -1447,15 +1536,13 @@ class Image_Processor {
 		}
 
 		if ( 0 > $lb_red || 0 > $lb_green || 0 > $lb_blue ) {
-			$img_effect->gd_to_optimized( $this->image );
 			return false;
 		}
-
 		$first_unmatched_line = -1;
-		for ( $h = 1; $h < $this->image_height; $h++ ) {
+		for ( $h = 1; $h < imagesy( $gd_image ); $h++ ) {
 			$tr = $tg = $tb = 0;
-			for ( $w = 0; $w < $this->image_width; $w++ ) {
-				$rgb = imagecolorat( $this->image, $w, $h );
+			for ( $w = 0; $w < imagesx( $gd_image ); $w++ ) {
+				$rgb = imagecolorat( $gd_image, $w, $h );
 				$r = ( $rgb >> 16 ) & 0xFF;
 				$g = ( $rgb >> 8 ) & 0xFF;
 				$b = $rgb & 0xFF;
@@ -1481,15 +1568,14 @@ class Image_Processor {
 		}
 
 		if ( 0 > $first_unmatched_line ) {
-			$img_effect->gd_to_optimized( $this->image );
 			return false;
 		}
 
 		$last_unmatched_line = -1;
-		for ( $h = $this->image_height - 1; $h >= 0; $h-- ) {
+		for ( $h = imagesy( $gd_image ) - 1; $h >= 0; $h-- ) {
 			$tr = $tg = $tb = 0;
-			for( $w = 0; $w < $this->image_width; $w++ ) {
-				$rgb = imagecolorat( $this->image, $w, $h );
+			for( $w = 0; $w < imagesx( $gd_image ); $w++ ) {
+				$rgb = imagecolorat( $gd_image, $w, $h );
 				$r = ( $rgb >> 16 ) & 0xFF;
 				$g = ( $rgb >> 8 ) & 0xFF;
 				$b = $rgb & 0xFF;
@@ -1514,8 +1600,6 @@ class Image_Processor {
 			}
 		}
 
-		$img_effect->gd_to_optimized( $this->image );
-
 		if ( 0 > $last_unmatched_line || $last_unmatched_line <= $first_unmatched_line ) {
 			return false;
 		}
@@ -1535,6 +1619,12 @@ class Image_Processor {
 
 		$end_w = abs( intval( $arg_arr[0] ) );
 		$end_h = abs( intval( $arg_arr[1] ) );
+
+		if ( $this->inverted_axis ) {
+			$tmp = $end_w;
+			$end_w = $end_h;
+			$end_h = $tmp;
+		}
 
 		if ( 3 == count( $arg_arr ) ) {
 			$color = $arg_arr[2];

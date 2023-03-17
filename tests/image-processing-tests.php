@@ -131,7 +131,7 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 			array( 'ACCEPT' => 'image/webp' )
 		);
 		$this->assertImageFormat( $data, 'webp' );
-		$this->assertImageDimensions( $data, 750, 500 );
+		$this->assertImageDimensions( $data, 500, 333 );
 		$this->assertRotation( $data, false );
 	}
 
@@ -145,7 +145,7 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 			array( 'ACCEPT' => 'image/webp' )
 		);
 		$this->assertImageFormat( $data, 'webp' );
-		$this->assertImageDimensions( $data, 750, 500 );
+		$this->assertImageDimensions( $data, 500, 333 );
 		$this->assertRotation( $data, false );
 	}
 
@@ -537,5 +537,60 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		// Implicit assertion in method
 		$data = $this->get_blogs_php_image( 'foto777-titolo.jpg',
 			array( 'resize' => 'onehundred,notanumber', 'zoom' => '2' ));
+	}
+
+	public function dataInvertedAxisAreRespected() {
+		// Exif is not stripped, sizes should look inverted
+		return array(
+			array( 'inverted-axis.jpg', array( 'w' => '100' ), array( 133, 100 ) ),
+			array( 'inverted-axis.jpg', array( 'h' => '100' ), array( 100, 75 ) ),
+			array( 'inverted-axis.jpg', array( 'resize' => '100,50' ), array( 50, 100 ) ),
+			array( 'inverted-axis.jpg', array( 'fit' => '100,80' ), array( 80, 60 ) ),
+			array( 'inverted-axis.jpg', array( 'lb' => '100,200' ), array( 200, 100 ) ),
+			array( 'inverted-axis.jpg', array( 'crop' => '10,20,32px,48px' ), array( 48, 32 ) ),
+			array( 'inverted-axis.jpg', array( 'crop' => '1', 'w' => '32', 'h' => '48' ), array( 48, 32 ) ),
+			array( 'inverted-axis-with-border.jpg', array( 'ulb' => 'true' ), array( 133, 100 ) ),
+		);
+	}
+	/**
+	 * Ensures changes to width and height are properly mapped for images
+	 * with defined exif orientation
+	 * @dataProvider dataInvertedAxisAreRespected
+	 */
+	public function testInvertedAxisAreRespected( $image, $params, $expected_size ) {
+		$data = $this->get_blogs_php_image( $image, $params );
+		$this->assertImageDimensions( $data, $expected_size[0], $expected_size[1] );
+	}
+
+	public function dataCropRespectsOrientation() {
+		// Exif is not stripped, sizes should look inverted
+		return array(
+			array( 'crop-test-exif-1.jpg' ),
+			array( 'crop-test-exif-2.jpg' ),
+			array( 'crop-test-exif-3.jpg' ),
+			array( 'crop-test-exif-4.jpg' ),
+			array( 'crop-test-exif-5.jpg' ),
+			array( 'crop-test-exif-6.jpg' ),
+			array( 'crop-test-exif-7.jpg' ),
+			array( 'crop-test-exif-8.jpg' ),
+		);
+	}
+	/**
+	 * Ensures crops take into account orientation when calculating the
+	 * location of the new region
+	 * @dataProvider dataCropRespectsOrientation
+	 */
+	public function testCropRespectsOrientation( $image ) {
+		// Cropped area should be 100% white, rest of the image is black
+		$all_white = imagecreatetruecolor( 16, 16 );
+		$white_color = imagecolorallocate ( $all_white, 255, 255, 255 );
+		imagefilledrectangle( $all_white, 0, 0, 16, 16, $white_color );
+
+		$data = $this->get_blogs_php_image( $image, array( 'crop' => '32px,16px,8px,16px' ) );
+		$cropped = imagecreatefromstring( $data );
+		$error = $this->getSumOfSquarePixelDistances( $all_white, $cropped, true );
+
+		// Low threshold to account for possible jpeg degradation
+		$this->assertLessThan( 16, $error );
 	}
 }

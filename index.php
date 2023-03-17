@@ -31,7 +31,7 @@ $allowed_functions = apply_filters( 'allowed_functions', array(
 unset( $allowed_functions['q'] );
 
 if ( ! defined( 'PHOTON_BACKEND_CLASS' ) ) {
-	if ( version_compare( phpversion( 'photon-opencv' ), '0.2.15', '>=' ) ) {
+	if ( version_compare( phpversion( 'photon-opencv' ), '0.2.31', '>=' ) ) {
 		define( 'PHOTON_BACKEND_CLASS', 'Photon_OpenCV' );
 	} else {
 		define( 'PHOTON_BACKEND_CLASS', 'Gmagick' );
