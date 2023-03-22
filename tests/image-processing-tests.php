@@ -540,16 +540,15 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	}
 
 	public function dataInvertedAxisAreRespected() {
-		// Exif is not stripped, sizes should look inverted
 		return array(
-			array( 'inverted-axis.jpg', array( 'w' => '100' ), array( 133, 100 ) ),
-			array( 'inverted-axis.jpg', array( 'h' => '100' ), array( 100, 75 ) ),
-			array( 'inverted-axis.jpg', array( 'resize' => '100,50' ), array( 50, 100 ) ),
-			array( 'inverted-axis.jpg', array( 'fit' => '100,80' ), array( 80, 60 ) ),
-			array( 'inverted-axis.jpg', array( 'lb' => '100,200' ), array( 200, 100 ) ),
-			array( 'inverted-axis.jpg', array( 'crop' => '10,20,32px,48px' ), array( 48, 32 ) ),
-			array( 'inverted-axis.jpg', array( 'crop' => '1', 'w' => '32', 'h' => '48' ), array( 48, 32 ) ),
-			array( 'inverted-axis-with-border.jpg', array( 'ulb' => 'true' ), array( 133, 100 ) ),
+			array( 'inverted-axis.jpg', array( 'w' => '100' ), array( 100, 133 ) ),
+			array( 'inverted-axis.jpg', array( 'h' => '100' ), array( 75, 100 ) ),
+			array( 'inverted-axis.jpg', array( 'resize' => '100,50' ), array( 100, 50 ) ),
+			array( 'inverted-axis.jpg', array( 'fit' => '100,80' ), array( 60, 80 ) ),
+			array( 'inverted-axis.jpg', array( 'lb' => '100,200' ), array( 100, 200 ) ),
+			array( 'inverted-axis.jpg', array( 'crop' => '10,20,32px,48px' ), array( 32, 48 ) ),
+			array( 'inverted-axis.jpg', array( 'crop' => '1', 'w' => '32', 'h' => '48' ), array( 32, 48 ) ),
+			array( 'inverted-axis-with-border.jpg', array( 'ulb' => 'true' ), array( 100, 133 ) ),
 		);
 	}
 	/**
@@ -558,6 +557,8 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	 * @dataProvider dataInvertedAxisAreRespected
 	 */
 	public function testInvertedAxisAreRespected( $image, $params, $expected_size ) {
+		// Strip ensures dimensions match browser rendering
+		$params = array_merge( $params, array( 'strip' => 'all' ) );
 		$data = $this->get_blogs_php_image( $image, $params );
 		$this->assertImageDimensions( $data, $expected_size[0], $expected_size[1] );
 	}
@@ -575,6 +576,7 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 			array( 'crop-test-exif-8.jpg' ),
 		);
 	}
+
 	/**
 	 * Ensures crops take into account orientation when calculating the
 	 * location of the new region
@@ -592,5 +594,36 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 
 		// Low threshold to account for possible jpeg degradation
 		$this->assertLessThan( 16, $error );
+	}
+
+	/**
+	 * Ensures unletterboxing doesn't fail if there have been any previous
+	 * operations, and that it doesn't ignore exif orientation
+	 */
+	public function testULBRespectsPreviousOperationsAndExif() {
+		$data = $this->get_blogs_php_image(
+			'inverted-axis-with-border.jpg',
+			array( 'w' => 64, 'ulb' => 'true', 'strip' => 'all' )
+		);
+		$this->assertImageDimensions( $data, 64, 86 );
+	}
+
+	/**
+	 * Ensures filters don't fail if there have been any previous
+	 * operations, and that they don't ignore exif orientation
+	 */
+	public function testFilterRespectsPreviousOperationsAndExif() {
+		$data = $this->get_blogs_php_image(
+			'inverted-axis-with-border.jpg',
+			array( 'w' => 64, 'filter' => 'negate', 'strip' => 'all' )
+		);
+		$this->assertImageDimensions( $data, 64, 128 );
+
+		// Border should have turned white
+		$image = imagecreatefromstring( $data );
+		$first_pixel = imagecolorat( $image, 0, 0 );
+		$first_pixel = imagecolorsforindex( $image, $first_pixel );
+		$intensity = ( $first_pixel['red'] + $first_pixel['green'] + $first_pixel['blue'] ) / 3;
+		$this->assertGreaterThanOrEqual( 250, $intensity );
 	}
 }

@@ -107,7 +107,7 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 		const GIF_EXT_APPLICATION        = 0xFF;
 
 		function __construct( $gif_data ) {
-			$this->img_effect = new Image_Effect( 'GD', 'image/gif' );
+			$this->img_effect = new Image_Effect( 'GD', 'gif' );
 			$this->gif = $gif_data;
 			$this->max_len = strlen( $gif_data );
 			$memory_limit = $this->get_memory_limit();

@@ -421,6 +421,9 @@ class Image_Processor {
 
 		$this->image->setimageprofile( 'EXIF', null );
 		$this->orientation_hardcoded = true;
+		$this->inverted_axis = false;
+		$this->image_width = $this->image->getimagewidth();
+		$this->image_height = $this->image->getimageheight();
 	}
 
 	private function try_to_compress_and_send_webp_with_cwebp() {
@@ -1018,7 +1021,10 @@ class Image_Processor {
 					// smooth requires at worst around 2.5 times more memory, in addition to the 1.7 for the working set.
 					$est_gd_size = $this->image_width * $this->image_height * 4 * 1.7 * 2.5;
 					if ( memory_get_usage( true ) + $est_gd_size < $this->get_memory_limit() ) {
-						$effect = new Image_Effect( 'optimized', $this->mime_type );
+						// Image_Effect relies on GD, which strips and ignores EXIF
+						$this->maybe_hardcode_exif_orientation( 'all' );
+
+						$effect = new Image_Effect( 'optimized', $this->image_format );
 						if ( method_exists( $effect, $arg ) ) {
 							$effect->$arg( $this->image, $val );
 							if ( is_array( $effect->processed ) )
@@ -1494,14 +1500,11 @@ class Image_Processor {
 	}
 
 	private function unletterbox() {
-		$img_effect = new Image_Effect( 'optimized', $this->mime_type );
-		$gd_image = imagecreatefromstring( $this->image->getimageblob() );
+		// GD cannot handle exif, hardcode it early
+		$this->maybe_hardcode_exif_orientation( 'all' );
 
-		if ( $this->inverted_axis ) {
-			$orientation = $this->get_orientation();
-			// Floppedness is irrelevant for finding the letterbox
-			$gd_image = imagerotate( $gd_image, $orientation['degrees'], 0 );
-		}
+		$img_effect = new Image_Effect( 'optimized', $this->image_format );
+		$img_effect->optimized_to_gd( $this->image );
 
 		// confirm the image is letterboxed and then sample the color
 		// and use that color to search for the dims we need to crop
@@ -1509,8 +1512,8 @@ class Image_Processor {
 		$lb_green = -1;
 		$lb_blue = -1;
 
-		for ( $w = 0; $w < imagesx( $gd_image ); $w++ ) {
-			$rgb = imagecolorat( $gd_image, $w, 0 );
+		for ( $w = 0; $w < imagesx( $this->image ); $w++ ) {
+			$rgb = imagecolorat( $this->image, $w, 0 );
 			$r = ( $rgb >> 16 ) & 0xFF;
 			$g = ( $rgb >> 8 ) & 0xFF;
 			$b = $rgb & 0xFF;
@@ -1536,13 +1539,14 @@ class Image_Processor {
 		}
 
 		if ( 0 > $lb_red || 0 > $lb_green || 0 > $lb_blue ) {
+			$img_effect->gd_to_optimized( $this->image );
 			return false;
 		}
 		$first_unmatched_line = -1;
-		for ( $h = 1; $h < imagesy( $gd_image ); $h++ ) {
+		for ( $h = 1; $h < imagesy( $this->image ); $h++ ) {
 			$tr = $tg = $tb = 0;
-			for ( $w = 0; $w < imagesx( $gd_image ); $w++ ) {
-				$rgb = imagecolorat( $gd_image, $w, $h );
+			for ( $w = 0; $w < imagesx( $this->image ); $w++ ) {
+				$rgb = imagecolorat( $this->image, $w, $h );
 				$r = ( $rgb >> 16 ) & 0xFF;
 				$g = ( $rgb >> 8 ) & 0xFF;
 				$b = $rgb & 0xFF;
@@ -1568,14 +1572,15 @@ class Image_Processor {
 		}
 
 		if ( 0 > $first_unmatched_line ) {
+			$img_effect->gd_to_optimized( $this->image );
 			return false;
 		}
 
 		$last_unmatched_line = -1;
-		for ( $h = imagesy( $gd_image ) - 1; $h >= 0; $h-- ) {
+		for ( $h = imagesy( $this->image ) - 1; $h >= 0; $h-- ) {
 			$tr = $tg = $tb = 0;
-			for( $w = 0; $w < imagesx( $gd_image ); $w++ ) {
-				$rgb = imagecolorat( $gd_image, $w, $h );
+			for( $w = 0; $w < imagesx( $this->image ); $w++ ) {
+				$rgb = imagecolorat( $this->image, $w, $h );
 				$r = ( $rgb >> 16 ) & 0xFF;
 				$g = ( $rgb >> 8 ) & 0xFF;
 				$b = $rgb & 0xFF;
@@ -1599,6 +1604,8 @@ class Image_Processor {
 				break;
 			}
 		}
+
+		$img_effect->gd_to_optimized( $this->image );
 
 		if ( 0 > $last_unmatched_line || $last_unmatched_line <= $first_unmatched_line ) {
 			return false;

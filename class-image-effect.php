@@ -5,23 +5,22 @@ if ( ! class_exists( 'Image_Effect' ) ) {
 class Image_Effect {
 
 	private $image_object_type;
-	private $mime_type;
+	private $format;
 
 	private $_MAX_FILTER_FUNCTIONS;
 
 	public $processed = array();
 
-	public function __construct( $image_object_type, $mime_type ) {
+	public function __construct( $image_object_type, $format ) {
 		$this->image_object_type = $image_object_type;
-		$this->mime_type = $mime_type;
+		$this->format = $format;
 
 		// To prevent potentially service disrupting long 'filter' action chains we set a sane limit
 		$this->_MAX_FILTER_FUNCTIONS = defined( 'MAX_FILTER_FUNCTIONS' ) ? MAX_FILTER_FUNCTIONS : 3;
 	}
 
 	public function optimized_to_gd( &$image ) {
-		if ( 'image/jpeg' == $this->mime_type )
-			$image->setcompressionquality( 100 );
+		$image->setimageformat( 'png' );
 		$image = imagecreatefromstring( $image->getimageblob() );
 	}
 
@@ -36,20 +35,11 @@ class Image_Effect {
 			$image = $new_image;
 			return;
 		}
-		switch( $this->mime_type ) {
-			case 'image/gif':
-				imagegif( $image, $file_ptr );
-				break;
-			case 'image/png':
-				imagepng( $image, $file_ptr, 0 );
-				break;
-			default:
-				imagejpeg( $image, $file_ptr, 100 );
-				break;
-		}
+		imagepng( $image, $file_ptr, 0 );
 		fflush( $file_ptr );
 		fclose( $file_ptr );
 		$new_image->readimage( $tmp_name );
+		$new_image->setimageformat( $this->format );
 		$image = $new_image;
 		@unlink( $tmp_name );
 	}
