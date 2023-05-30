@@ -361,7 +361,9 @@ class Image_Processor {
 	}
 
 	private function get_orientation() {
-		if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
+		if ( 'Gif_Image' === get_class( $this->image ) ) {
+			$orientation = 0;
+		} elseif ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
 			$orientation = $this->image->getimageorientation();
 		} else {
 			$exif = $this->get_original_exif();

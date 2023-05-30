@@ -626,4 +626,15 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$intensity = ( $first_pixel['red'] + $first_pixel['green'] + $first_pixel['blue'] ) / 3;
 		$this->assertGreaterThanOrEqual( 250, $intensity );
 	}
+
+	/**
+	 * Ensures cropping works with gifs
+	 */
+	public function testCropWorksWithGifs() {
+		$data = $this->get_blogs_php_image(
+			'small.gif',
+			array( 'crop' => '25,25,50,50' )
+		);
+		$this->assertImageDimensions( $data, 64, 64 );
+	}
 }
