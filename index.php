@@ -322,7 +322,7 @@ $request_from_origin_cdn = ( 0 < count( $request_arg_array ) && false !== $origi
 $raw_data = '';
 $raw_data_size = 0;
 
-// Force HTTP fetching for all clients with allow_query_params so we don't need to munge query strings which is fragile
+// Force HTTPS fetching for all clients with allow_query_params so we don't need to munge query strings which is fragile
 $url = sprintf( '%s://%s%s',
 	array_key_exists( 'ssl', $_GET ) || check_header_auth_capabilities( 'allow_query_params' ) === true  ? 'https' : 'http',
 	substr( parse_url( 'scheme://host' . $_SERVER['REQUEST_URI'], PHP_URL_PATH ), 1 ), // see https://bugs.php.net/bug.php?id=71112 (and #66813)
