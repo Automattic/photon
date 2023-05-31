@@ -173,7 +173,7 @@ function fetch_raw_data( $url, $timeout = 10, $connect_timeout = 3, $max_redirs 
 		$is_ssl  = preg_match( '|^https://|', $url );
 		$path    = preg_replace( '|^http[s]?://|', '', $url );
 		$url     = $GLOBALS['origin_image_cdn_url'] . $path;
-		if ( $is_ssl ) {
+		if ( $is_ssl && empty( $_GET['q'] ) ) {
 			$url .= '?ssl=1';
 		}
 	}
@@ -193,10 +193,14 @@ function fetch_raw_data( $url, $timeout = 10, $connect_timeout = 3, $max_redirs 
 	if ( PHOTON__ALLOW_QUERY_STRINGS && isset( $parsed['query'] ) ) {
 		$host = strtolower( $parsed['host'] );
 		if ( ! empty( $GLOBALS['origin_domain_exceptions'][ $host ] ) || check_header_auth_capabilities( 'allow_query_params' ) === true ) {
-			if ( $fetch_from_origin_cdn ) {
-				$url .= '?q=' . urlencode( $parsed['query'] );
-			} else {
-				$url .= '?' . $parsed['query'];
+			// Strip ssl=1 because this should not be passed to the origin
+			$parsed['query'] = str_replace( 'ssl=1', '', $parsed['query'] );
+			if ( ! empty( $parsed['query'] ) ) {
+				if ( $fetch_from_origin_cdn && ! empty( $parsed['query'] ) ) {
+					$url .= '?q=' . urlencode( $parsed['query'] );
+				} else {
+					$url .= '?' . $parsed['query'];
+				}
 			}
 		}
 	}
@@ -318,8 +322,9 @@ $request_from_origin_cdn = ( 0 < count( $request_arg_array ) && false !== $origi
 $raw_data = '';
 $raw_data_size = 0;
 
+// Force HTTP fetching for all clients with allow_query_params so we don't need to munge query strings which is fragile
 $url = sprintf( '%s://%s%s',
-	array_key_exists( 'ssl', $_GET ) ? 'https' : 'http',
+	array_key_exists( 'ssl', $_GET ) || check_header_auth_capabilities( 'allow_query_params' ) === true  ? 'https' : 'http',
 	substr( parse_url( 'scheme://host' . $_SERVER['REQUEST_URI'], PHP_URL_PATH ), 1 ), // see https://bugs.php.net/bug.php?id=71112 (and #66813)
 	isset( $_GET['q'] ) ? '?' . $_GET['q'] : ''
 );
