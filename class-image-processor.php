@@ -182,6 +182,7 @@ class Image_Processor {
 	private function optipng( $file, $flags = '' ) {
 		$transformed = tempnam( '/dev/shm/', 'opti-post-' );
 		register_shutdown_function( 'unlink', $transformed );
+		register_shutdown_function( 'unlink', $transformed . '.bak' );
 
 		$cmd = $this->_OPTIPNG;
 
