@@ -907,6 +907,9 @@ class Image_Processor {
 		return true;
 	}
 
+	/**
+	 * @return array
+	 */
 	public function get_transformation_args() {
 		$retA = array();
 		foreach( $_GET as $arg => $val ) {
