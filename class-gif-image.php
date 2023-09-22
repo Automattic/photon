@@ -113,8 +113,9 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 			$memory_limit = $this->get_memory_limit();
 			// Reject images that are too small to be valid, as well as pessimistically reject images
 			// that will likely fatal by exceeding the memory limit before the request times out.
+			// Constant multiplier is based on the worst-case scenario seen in real data
 			if ( ( $this->max_len < 14 )
- 			  || ( false !== $memory_limit && memory_get_usage() + 4 * $this->max_len > $memory_limit ) ) {
+ 			  || ( false !== $memory_limit && memory_get_usage() + 5.5 * $this->max_len > $memory_limit ) ) {
 				$this->error_and_die( '400 Bad Request', 'unable to process the image data' );
 			}
 			$this->gif_header = $this->get_bytes(13);
