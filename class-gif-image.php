@@ -76,7 +76,7 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 		private $crop_height = 0;
 		private $crop = false;
 		private $fit = false;
-		private $resize_ratio = array( 0, 0 );
+		private $resize_ratios = array( 0, 0 );
 		private $frame_count = 0;
 		private $au = 0;
 		private $nt = 0;
