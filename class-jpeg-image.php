@@ -66,7 +66,7 @@ class Jpeg_Image {
 				if ( !$want || $want == ord($data[1]) ) {
 					$headerdata[] = (object)array(
 						"SegType" => ord($data[1]),
-						"SegName" => $this->JPEG_Segment_Names[ ord($data[1]) ],
+						"SegName" => $this->JPEG_Segment_Names[ ord($data[1]) ] ?? 'invalid',
 						"SegData" => $segdata
 					);
 				}
