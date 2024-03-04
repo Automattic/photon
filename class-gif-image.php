@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Classes to manipulate animated GIF images.
  * Maintained at: https://code.trac.wordpress.org/browser/photon/class-gif-image.php
@@ -273,6 +274,19 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 				$dimms[] = $this->get_num(3, 2);
 				$dimms[] = $this->get_num(5, 2);
 				$dimms[] = $this->get_num(7, 2);
+
+				// Browers accept broken gifs with 0 width or height, but there's no standard way of doing so
+				// Copy Chrome's behavior
+				if ( 0 === $this->int_w ) {
+					$this->int_w = $dimms[0] + $dimms[2];
+					$this->gif_header[6] = ord( $this->int_w & 0xff );
+					$this->gif_header[7] = ord( ( $this->int_w >> 8 ) & 0xff );
+				}
+				if ( 0 === $this->int_h ) {
+					$this->int_h = $dimms[1] + $dimms[3];
+					$this->gif_header[8] = ord( $this->int_h & 0xff );
+					$this->gif_header[9] = ord( ( $this->int_h >> 8 ) & 0xff );
+				}
 
 				$head = $this->get_bytes( 10 );
 

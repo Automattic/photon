@@ -585,7 +585,7 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	public function testCropRespectsOrientation( $image ) {
 		// Cropped area should be 100% white, rest of the image is black
 		$all_white = imagecreatetruecolor( 16, 16 );
-		$white_color = imagecolorallocate ( $all_white, 255, 255, 255 );
+		$white_color = imagecolorallocate( $all_white, 255, 255, 255 );
 		imagefilledrectangle( $all_white, 0, 0, 16, 16, $white_color );
 
 		$data = $this->get_blogs_php_image( $image, array( 'crop' => '32px,16px,8px,16px' ) );
@@ -636,5 +636,16 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 			array( 'crop' => '25,25,50,50' )
 		);
 		$this->assertImageDimensions( $data, 64, 64 );
+	}
+
+	/**
+	 * Ensures gifs with width/height of zero are processed
+	 */
+	public function testGifWithInvalidSizeIsProcessed() {
+		$data = $this->get_blogs_php_image(
+			'w0h0.gif',
+			array( 'w' => '32' )
+		);
+		$this->assertImageDimensions( $data, 32, 32 );
 	}
 }
