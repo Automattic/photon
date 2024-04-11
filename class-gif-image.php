@@ -279,13 +279,13 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 				// Copy Chrome's behavior
 				if ( 0 === $this->int_w ) {
 					$this->int_w = $dimms[0] + $dimms[2];
-					$this->gif_header[6] = ord( $this->int_w & 0xff );
-					$this->gif_header[7] = ord( ( $this->int_w >> 8 ) & 0xff );
+					$this->gif_header[6] = chr( $this->int_w & 0xff );
+					$this->gif_header[7] = chr( ( $this->int_w >> 8 ) & 0xff );
 				}
 				if ( 0 === $this->int_h ) {
 					$this->int_h = $dimms[1] + $dimms[3];
-					$this->gif_header[8] = ord( $this->int_h & 0xff );
-					$this->gif_header[9] = ord( ( $this->int_h >> 8 ) & 0xff );
+					$this->gif_header[8] = chr( $this->int_h & 0xff );
+					$this->gif_header[9] = chr( ( $this->int_h >> 8 ) & 0xff );
 				}
 
 				$head = $this->get_bytes( 10 );
