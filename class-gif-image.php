@@ -125,10 +125,10 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 
 			$buffer_add = '';
 			while ( $this->ptr < $this->max_len && self::GIF_BLOCK_END != ord( $this->gif[ $this->ptr ] ) ) {
-				switch ( ord( $this->gif[ $this->ptr + 1 ] ) ) {
+				switch ( ord( $this->gif[ $this->ptr + 1 ] ?? '' ) ) {
 					case self::GIF_EXT_COMMENT:
 						$sum = 2;
-						while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ) ) ) {
+						while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ?? '' ) ) ) {
 							$sum += $lc_i + 1;
 						}
 						self::optimize ? $this->get_bytes( $sum + 1 ) : $buffer_add .= $this->get_bytes($sum + 1);
@@ -137,14 +137,14 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 						break;
 					case self::GIF_EXT_APPLICATION:
 						$sum = 2;
-						while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ) ) ) {
+						while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ?? '' ) ) ) {
 							$sum += $lc_i + 1;
 						}
 						$buffer_add .= $this->get_bytes( $sum + 1 );
 						break;
 					case self::GIF_EXT_PLAINTEXT:
 						$sum = 2;
-						while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ) ) ) {
+						while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ?? '' ) ) ) {
 							$sum += $lc_i + 1;
 						}
 						self::optimize ? $this->get_bytes( $sum + 1 ) : $buffer_add .= $this->get_bytes($sum + 1);
@@ -176,26 +176,26 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 
 			$buff = '';
 			if ( self::GIF_BLOCK_EXTENSION == ord( $this->gif[ $this->ptr ] ) ) {
-				while ( self::GIF_EXT_GRAPHIC_CONTROL != ord( $this->gif[ $this->ptr + 1 ] ) &&
+				while ( self::GIF_EXT_GRAPHIC_CONTROL != ord( $this->gif[ $this->ptr + 1 ] ?? '' ) &&
 						self::GIF_BLOCK_IMAGE_DESCRIPTOR != ord( $this->gif[ $this->ptr ] ) ) {
-					switch ( ord( $this->gif[ $this->ptr + 1 ] ) ) {
+					switch ( ord( $this->gif[ $this->ptr + 1 ] ?? '' ) ) {
 						case self::GIF_EXT_COMMENT:
 							$sum = 2;
-							while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum] ) ) ) {
+							while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum] ?? '' ) ) ) {
 								$sum += $lc_i + 1;
 							}
 							self::optimize ? $this->get_bytes( $sum + 1 ) : $buff .= $this->get_bytes( $sum + 1 );
 							break;
 						case self::GIF_EXT_APPLICATION:
 							$sum = 2;
-							while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ) ) ) {
+							while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ?? '' ) ) ) {
 								$sum += $lc_i + 1;
 							}
 							$buff .= $this->get_bytes( $sum + 1 );
 							break;
 						case self::GIF_EXT_PLAINTEXT:
 							$sum = 2;
-							while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ) ) ) {
+							while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ?? '' ) ) ) {
 								$sum += $lc_i + 1;
 							}
 							self::optimize ? $this->get_bytes( $sum + 1 ) : $buff .= $this->get_bytes( $sum + 1 );
@@ -227,23 +227,23 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 						break;
 					}
 
-					switch ( ord( $this->gif[ $this->ptr + 1 ] ) ) {
+					switch ( ord( $this->gif[ $this->ptr + 1 ] ?? '' ) ) {
 						case self::GIF_EXT_GRAPHIC_CONTROL:
-							$this->gn_fld[]  = $this->gif[ $this->ptr + 3 ];
-							$this->dl_frmf[] = $this->gif[ $this->ptr + 4 ];
-							$this->dl_frms[] = $this->gif[ $this->ptr + 5 ];
+							$this->gn_fld[]  = $this->gif[ $this->ptr + 3 ] ?? '';
+							$this->dl_frmf[] = $this->gif[ $this->ptr + 4 ] ?? '';
+							$this->dl_frms[] = $this->gif[ $this->ptr + 5 ] ?? '';
 							$gr_mod = $buffer = $this->get_bytes(8);
 							break;
 						case self::GIF_EXT_COMMENT:
 							$sum = 2;
-							while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ) ) ) {
+							while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ?? '' ) ) ) {
 								$sum += $lc_i + 1;
 							}
 							self::optimize ? $this->get_bytes( $sum + 1 ) : $buffer .= $this->get_bytes( $sum + 1 );
 							break;
 						case self::GIF_EXT_APPLICATION:
 							$sum = 2;
-							while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ) ) ) {
+							while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ?? '' ) ) ) {
 								$sum += $lc_i + 1;
 							}
 							if ( 'NETSCAPE' == substr( $tmp_buf = $this->get_bytes( $sum + 1 ), 3, 8) ) {
@@ -257,7 +257,7 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 							break;
 						case self::GIF_EXT_PLAINTEXT:
 							$sum = 2;
-							while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ) ) ) {
+							while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ?? '' ) ) ) {
 								$sum += $lc_i + 1;
 							}
 							self::optimize ? $this->get_bytes( $sum + 1 ) : $buffer .= $this->get_bytes( $sum + 1 );
@@ -313,7 +313,7 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 				}
 				$sum = 0;
 				$this->ptr++;
-				while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ) ) ) {
+				while ( 0x00 != ( $lc_i = ord( $this->gif[ $this->ptr + $sum ] ?? '' ) ) ) {
 					$sum += $lc_i + 1;
 				}
 				$this->ptr--;
