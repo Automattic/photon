@@ -462,6 +462,9 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 			$this->frame_array[$index]->off_xy = $this->int_raw( $n_pos_x ) . $this->int_raw( $n_pos_y );
 
 			$str_img = @imagecreatefromstring( $img_data );
+			if ( false === $str_img ) {
+				$this->error_and_die( '400 Bad Request', 'unable to reprocess the image frame' );
+			}
 
 			if ( 1 == $this->frame_count )
 				$img_s = @imagecreatetruecolor( $n_width, $n_height );
