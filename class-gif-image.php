@@ -359,6 +359,9 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 
 		private function pre_process_frame( $img_data, $index ) {
 			$str_img = @imagecreatefromstring( $img_data );
+			if ( false === $str_img ) {
+				$this->error_and_die( '400 Bad Request', 'unable to preprocess the image frame' );
+			}
 
 			if ( 1 == $this->frame_count )
 				$img_s = @imagecreatetruecolor( $this->int_w, $this->int_h );
