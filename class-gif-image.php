@@ -307,8 +307,8 @@ require_once ( dirname( __FILE__ ) . '/class-image-effect.php' );
 					$dimms[3] = $this->int_h;
 				}
 				$palette = '';
-				if ( ( ord( $this->gif[ $this->ptr - 1 ] ) & 128 ? 1 : 0 ) ) {
-					$lc_i = pow( 2, ( ord( $this->gif[ $this->ptr - 1 ] ) & 7 ) + 1 ) * 3;
+				if ( ( ord( $this->gif[ $this->ptr - 1 ] ?? '' ) & 128 ? 1 : 0 ) ) {
+					$lc_i = pow( 2, ( ord( $this->gif[ $this->ptr - 1 ] ?? '' ) & 7 ) + 1 ) * 3;
 					$palette = $this->get_bytes( $lc_i );
 				}
 				$sum = 0;
