@@ -57,7 +57,7 @@ class Jpeg_Image {
 			if (  ( ord($data[1]) < 0xD0 ) || ( ord($data[1]) > 0xD7 ) ) {
 				// Segment isn't a Restart marker
 				$sizestr = $this->buffer_read( $buff, 2 ); // Read the next two bytes (size)
-				if ( null === $sizestr )
+				if ( null === $sizestr || strlen( $sizestr ) !== 2 )
 					break;
 				$decodedsize = unpack ("nsize", $sizestr); // convert the size bytes to an integer
 				// Read the segment data with length indicated by the previously read size
