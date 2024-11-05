@@ -648,4 +648,16 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		);
 		$this->assertImageDimensions( $data, 32, 32 );
 	}
+
+	/**
+	 * Ensures operations that create empty frames in WebPs are handled gracefully
+	 */
+	public function testGifToWebPWithEmptyFrameIsEncodedCorrectly() {
+		$data = $this->get_blogs_php_image(
+			'tiny-frame.gif',
+			array( 'w' => '5' ),
+			array( 'ACCEPT' => 'image/webp' ),
+		);
+		$this->assertImageFormat( $data, 'webp' );
+	}
 }
