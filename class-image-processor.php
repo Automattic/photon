@@ -1056,7 +1056,7 @@ class Image_Processor {
 					// Due to the fact that these functions require memory intensive conversions back and forth
 					// between the backend class and GD, we only allow unletterboxing if the (roughly estimated) memory
 					// requirement will be less than the script memory limit
-					$est_gd_size = $this->image_width * $this->image_height * 4 * 1.7;
+					$est_gd_size = $this->image_width * $this->image_height * 4 * 2.5;
 					if ( memory_get_usage( true ) + $est_gd_size < $this->get_memory_limit() && $this->unletterbox() ) {
 						$this->processed[] = 'unletterbox';
 					}
