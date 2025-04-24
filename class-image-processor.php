@@ -24,9 +24,7 @@ class Image_Processor {
 	private $_OPTIPNG;
 	private $_JPEGTRAN;
 	private $_JPEGOPTIM;
-	private $_CWEBP;
 
-	private $_CWEBP_DEFAULT_META_STRIP;
 	private $_DISABLE_IMAGE_OPTIMIZATIONS;
 	private $_ALLOW_DIMS_CHAINING;
 	private $_AVIF_ENCODING_ENABLED;
@@ -94,12 +92,7 @@ class Image_Processor {
 			$this->_OPTIPNG   = defined( 'OPTIPNG' )   ? OPTIPNG   : false;
 			$this->_JPEGTRAN  = defined( 'JPEGTRAN' )  ? JPEGTRAN  : false;
 			$this->_JPEGOPTIM = defined( 'JPEGOPTIM' ) ? JPEGOPTIM : false;
-			$this->_CWEBP     = defined( 'CWEBP' )     ? CWEBP     : false;
 		}
-
-		// The meta data to strip from WebP images by default. Passing the request parameter
-		// 'strip=all|info|color|none' will override this setting.
-		$this->_CWEBP_DEFAULT_META_STRIP = defined( 'CWEBP_DEFAULT_META_STRIP' ) ? CWEBP_DEFAULT_META_STRIP : false;
 
 		// Whether the class will process all the 'w' and 'h' query arguments or just the first one.
 		// For example, if the query args are 'w=100&h=150' then, without chaining, only the first 'w' parameter
@@ -232,84 +225,19 @@ class Image_Processor {
 			$accept = array();
 		}
 
-		$formats = array( 'jpeg', 'png', 'gif_indirect' );
+		$formats = array( 'jpeg', 'png', 'gif_indirect', 'gif' );
 
 		if ( ( isset( $_GET['webp'] ) && 1 == intval( $_GET['webp'] ) ) ||
 			in_array( 'image/webp', $accept, true ) ) {
-
-			if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
-				$formats[] = 'webp';
-			}
-			if ( ! empty( $this->_CWEBP ) ) {
-				$formats[] = 'webp_cwebp';
-			}
+			$formats[] = 'webp';
 		}
-		if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS &&
-			$this->_AVIF_ENCODING_ENABLED &&
+		if ( $this->_AVIF_ENCODING_ENABLED &&
 			( ( isset( $_GET['avif'] ) && 1 == intval( $_GET['avif'] ) ) ||
 			in_array( 'image/avif', $accept, true ) ) ) {
 			$formats[] = 'avif';
 		}
-		if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
-			$formats[] = 'gif';
-		}
 
 		return $formats;
-	}
-
-	private function cwebp( $file ) {
-		$transformed = tempnam( '/dev/shm/', 'webp-post-' );
-		register_shutdown_function( 'unlink', $transformed );
-
-		$cmd = "{$this->_CWEBP} -quiet";
-		// Max quality defaults to lossless if the oriinal image is not lossy
-		if ( $this->lossless_input || 100 === $this->quality )
-			$cmd .= ' -lossless';
-		$strip = isset( $_GET['strip'] ) ? $_GET['strip'] : $this->_CWEBP_DEFAULT_META_STRIP;
-		switch ( $strip ) {
-			case 'all':
-				$cmd .= ' -metadata none';
-				break;
-			case 'info':
-				$cmd .= ' -metadata icc';
-				break;
-			case 'color':
-				$cmd .= ' -metadata exif,xmp';
-				break;
-			default:
-				$cmd .= ' -metadata all';
-		}
-
-		$quality = $this->quality;
-
-		if ( 'image/jpeg' == $this->mime_type ) {
-			if ( ! $this->lossless_input && constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_GRAYSCALE' ) == $this->image->getimagetype() ) {
-				// We have to increase the quality for grayscale images otherwise they are generally too degraded.
-				// This can also be fixed with the '-lossless' parameter, but that increases the size significantly.
-				$quality = $this->_WEBP_MAX_QUALITY;
-			}
-			$cmd .= ' -m 2';
-		} else if ( $this->lossless_input ) {
-			$cmd .= ' -alpha_q 100';
-		} else {
-			$cmd .= ' -m 2';
-		}
-
-		if ( $quality ) {
-			$quality = min( $this->_WEBP_MAX_QUALITY, max( 1, $quality ) );
-		} else {
-			$quality = $this->_WEBP_MAX_QUALITY;
-		}
-
-		$cmd .= " -q $quality -o $transformed $file";
-		exec( $cmd, $o, $e );
-
-		if ( $e !== 0 ) {
-			return false;
-		}
-
-		copy( $transformed, $file );
-		return true;
 	}
 
 	private function jpegoptim( $file ) {
@@ -339,40 +267,11 @@ class Image_Processor {
 		}
 	}
 
-	private function get_original_exif() {
-		if ( ! isset( $this->original_exif ) ) {
-			if ( ! function_exists( 'exif_read_data' ) ) {
-				return false;
-			}
-
-			$original_file = tempnam( '/dev/shm/', 'original-' );
-			register_shutdown_function( 'unlink', $original_file );
-			file_put_contents( $original_file, $this->image_data );
-
-			// If there is invalid EXIF data this will emit a warning, even
-			// when using the @ operator.  A correct approach would be to validate
-			// the EXIF data before attempting to use it.  For now, just
-			// avoiding spewing warnings.
-			$old_level = error_reporting( E_ERROR );
-			$this->original_exif = @exif_read_data( $original_file );
-			error_reporting( $old_level );
-		}
-
-		return $this->original_exif;
-	}
-
 	private function get_orientation() {
 		if ( 'Gif_Image' === get_class( $this->image ) ) {
 			$orientation = 0;
-		} elseif ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
-			$orientation = $this->image->getimageorientation();
 		} else {
-			$exif = $this->get_original_exif();
-			if ( false !== $exif && isset( $exif['Orientation'] ) ) {
-				$orientation = $exif['Orientation'];
-			} else {
-				$orientation = 0;
-			}
+			$orientation = $this->image->getimageorientation();
 		}
 
 		switch( $orientation ) {
@@ -408,19 +307,7 @@ class Image_Processor {
 			return;
 		}
 
-		// autoorientimage is in GraphicsMagick, but not in Gmagick
-		if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
-			$this->image->autoorientimage( constant( PHOTON_BACKEND_CLASS . '::ORIENTATION_UNDEFINED' ) );
-		}
-		else {
-			$orientation = $this->get_orientation();
-			if ( 0 !== $orientation[ 'degrees' ] ) {
-				$this->image->rotateimage( 'black', $orientation[ 'degrees' ] );
-			}
-			if ( true === $orientation[ 'flopped' ] ) {
-				$this->image->flopimage();
-			}
-		}
+		$this->image->autoorientimage( Photon_OpenCV::ORIENTATION_UNDEFINED );
 
 		$this->image->setimageprofile( 'EXIF', null );
 		$this->orientation_hardcoded = true;
@@ -429,55 +316,15 @@ class Image_Processor {
 		$this->image_height = $this->image->getimageheight();
 	}
 
-	private function try_to_compress_and_send_webp_with_cwebp() {
-		// Maximum dimensions defined in the official specs
-		if ( $this->image->getimagewidth() > 16383 || $this->image->getimageheight() > 16383 ) {
-			return false;
-		}
-
-		$output = tempnam( '/dev/shm/', 'pre-' );
-		register_shutdown_function( 'unlink', $output );
-
-		// Always hardcode rotation, as exif data is ignored by browsers
-		$this->maybe_hardcode_exif_orientation( 'all' );
-
-		// We can't save straight to webp. Use an intermediate lossless format for converting
-		$this->image->setimageformat( 'PNG' );
-		// Use the fastest possible compression strategy
-		$this->image->setcompressionquality( 0 );
-
-		$this->image->writeimage( $output );
-
-		if ( ! $this->cwebp( $output ) ) {
-			// Do not try to restore orientation data
-			do_action( 'bump_stats', 'cwebp_conversion_fail' );
-			return false;
-		}
-
-		$this->mime_type = 'image/webp';
-		$n_size = filesize( $output );
-
-		if ( $this->send_bytes_saved ) {
-			// There's nothing we can compare the webp to, no bytes were saved
-			clearstatcache();
-			$this->bytes_saved = 0;
-		}
-
-		$this->send_headers( $n_size );
-		readfile( $output );
-
-		return true;
-	}
-
 	private function compress_and_send_png() {
 		$output = tempnam( '/dev/shm/', 'pre-' );
 		register_shutdown_function( 'unlink', $output );
 
 		// If the image color was originally PALETTE and it has been changed, then change it back
 		// to PALETTE, but only if PNGQUANT is disabled (otherwise the final file size is larger)
-		if ( ! $this->_PNGQUANT && constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_PALETTE' ) == $this->image_type &&
-			constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_PALETTE' ) != $this->image->getimagetype() ) {
-			$this->image->setimagetype( constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_PALETTE' ) );
+		if ( ! $this->_PNGQUANT && Photon_OpenCV::IMGTYPE_PALETTE == $this->image_type &&
+			Photon_OpenCV::IMGTYPE_PALETTE != $this->image->getimagetype() ) {
+			$this->image->setimagetype( Photon_OpenCV::IMGTYPE_PALETTE );
 		}
 
 		if ( $this->quality ) {
@@ -692,51 +539,6 @@ class Image_Processor {
 		return true;
 	}
 
-	private function clear_and_normalize_profile() {
-		// Photon OpenCV always strips the profile, we auto apply it before saving
-		if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
-			return;
-		}
-
-		try {
-			if ( ! $this->norm_color_profile ) {
-				return;
-			}
-			$profile = '';
-			try {
-				// throws an error if there isn't an ICM profile
-				$profile = $this->image->getimageprofile( 'ICM' );
-			} catch ( Exception $e ) {
-				return;
-			}
-			$this->icc_profile_removed_size = strlen( $profile );
-			if ( 0 == $this->icc_profile_removed_size )
-				return;
-
-			$icc = file_get_contents( dirname( __FILE__ ) . '/icc-profiles/sRGB.icc' );
-
-			// apply the sRGB profile
-			$this->image->profileimage( 'ICM', $icc );
-
-			if ( 'image/jpeg' == $this->mime_type ) {
-				$res = $this->image->getimageresolution();
-				// if GMagick returns an invalid resolution, we check whether our jpeg header reading has
-				// a valid resolution higher than the default of 72x72. If it does we use that setting.
-				if ( ( $res['x'] < 72 || $res['y'] < 72 ) && ( $this->jpeg_details['x'] > 72 && $this->jpeg_details['y'] > 72 ) )
-						$this->image->setimageresolution( $this->jpeg_details['x'], $this->jpeg_details['y'] );
-
-				if ( constant( PHOTON_BACKEND_CLASS . '::COLORSPACE_RGB' ) != $this->image->getimagecolorspace() )
-					$this->image->setimagecolorspace( constant( PHOTON_BACKEND_CLASS . '::COLORSPACE_RGB' ) );
-			}
-
-			// we now remove the profile from the image as the browser defaults work without it
-			$this->image->setimageprofile( 'ICM', NULL );
-		}
-		catch ( Exception $e ) {
-			return;
-		}
-	}
-
 	private function get_memory_limit() {
 		$mem_limit = ini_get( 'memory_limit' );
 		if ( preg_match( '/^[0-9]+G$/', $mem_limit ) )
@@ -856,8 +658,7 @@ class Image_Processor {
 			$this->animated_input = true;
 		} else {
 			try {
-				$backend_class = PHOTON_BACKEND_CLASS;
-				$this->image = new $backend_class();
+				$this->image = new Photon_OpenCV();
 				$this->image->readimageblob( $this->image_data );
 			} catch ( Exception $e ) {
 				return false;
@@ -892,10 +693,10 @@ class Image_Processor {
 			$this->image_type = $this->image->getimagetype();
 
 			$this->image_has_transparency = in_array( $this->image_type, array(
-				constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_GRAYSCALEMATTE' ),
-				constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_TRUECOLORMATTE' ),
-				constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_PALETTEMATTE' ),
-				constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_COLORSEPARATIONMATTE' ),
+				Photon_OpenCV::IMGTYPE_GRAYSCALEMATTE,
+				Photon_OpenCV::IMGTYPE_TRUECOLORMATTE,
+				Photon_OpenCV::IMGTYPE_PALETTEMATTE,
+				Photon_OpenCV::IMGTYPE_COLORSEPARATIONMATTE,
 			) );
 
 
@@ -1084,16 +885,14 @@ class Image_Processor {
 		} else {
 			// GraphicsMagick ocassionally incorrectly converts GRAYSCALEMATTE images
 			// to GRAYSCALE on write, losing transparency information.
-			if ( constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_GRAYSCALEMATTE' ) === $this->image->getimagetype() ) {
-				$this->image->setimagetype( constant( PHOTON_BACKEND_CLASS . '::IMGTYPE_TRUECOLORMATTE' ) );
+			if ( Photon_OpenCV::IMGTYPE_GRAYSCALEMATTE === $this->image->getimagetype() ) {
+				$this->image->setimagetype( Photon_OpenCV::IMGTYPE_TRUECOLORMATTE );
 			}
 
 			// If lossy, try to keep the original quality
 			if ( 'image/jpeg' === $this->mime_type && ! isset( $this->quality ) && ! empty( $this->jpeg_details['q'] ) ) {
 				$this->quality = $this->jpeg_details['q'];
 			}
-
-			$this->clear_and_normalize_profile();
 
 			if ( ! $this->animated_input && ! $this->_DISABLE_IMAGE_OPTIMIZATIONS && in_array( 'avif', $this->supported_formats, true ) ) {
 				$this->compress_and_send_avif();
@@ -1106,11 +905,6 @@ class Image_Processor {
 				// WebP conversions can fail or be rejected (e.g. they violate size limits), fallback to traditional formats
 				if ( in_array( 'webp', $this->supported_formats, true ) ) {
 					if ( $this->try_to_compress_and_send_webp() ) {
-						return;
-					}
-				}
-				else if ( ! $this->animated_input && in_array( 'webp_cwebp', $this->supported_formats, true ) ) {
-					if ( $this->try_to_compress_and_send_webp_with_cwebp() ) {
 						return;
 					}
 				}
@@ -1164,7 +958,7 @@ class Image_Processor {
 		$this->image->cropimage( $crop_w, $crop_h, $s_x, $s_y );
 
 		if ( $this->image_has_transparency )
-			$this->image->resizeimage( $new_w, $new_h, constant( PHOTON_BACKEND_CLASS . '::FILTER_LANCZOS' ), 1.0 );
+			$this->image->resizeimage( $new_w, $new_h, Photon_OpenCV::FILTER_LANCZOS, 1.0 );
 		else
 			$this->image->scaleimage( $new_w, $new_h );
 
@@ -1303,7 +1097,7 @@ class Image_Processor {
 		$this->image->cropimage( $crop_w, $crop_h, $s_x, $s_y );
 
 		if ( $this->image_has_transparency )
-			$this->image->resizeimage( $new_w, $new_h, constant( PHOTON_BACKEND_CLASS . '::FILTER_LANCZOS' ), 1.0 );
+			$this->image->resizeimage( $new_w, $new_h, Photon_OpenCV::FILTER_LANCZOS, 1.0 );
 		else
 			$this->image->scaleimage( $new_w, $new_h );
 
@@ -1358,7 +1152,7 @@ class Image_Processor {
 			return false;
 
 		if ( $this->image_has_transparency )
-			$this->image->resizeimage( $new_w, $new_h, constant( PHOTON_BACKEND_CLASS . '::FILTER_LANCZOS' ), 1.0, true );
+			$this->image->resizeimage( $new_w, $new_h, Photon_OpenCV::FILTER_LANCZOS, 1.0, true );
 		else
 			$this->image->scaleimage( $new_w, $new_h, true );
 
@@ -1391,7 +1185,7 @@ class Image_Processor {
 		}
 
 		if ( $this->image_has_transparency )
-			$this->image->resizeimage( $new_w, $new_h, constant( PHOTON_BACKEND_CLASS . '::FILTER_LANCZOS' ), 1.0 );
+			$this->image->resizeimage( $new_w, $new_h, Photon_OpenCV::FILTER_LANCZOS, 1.0 );
 		else
 			$this->image->scaleimage( $new_w, $new_h );
 
@@ -1424,7 +1218,7 @@ class Image_Processor {
 		}
 
 		if ( $this->image_has_transparency )
-			$this->image->resizeimage( $new_w, $new_h, constant( PHOTON_BACKEND_CLASS . '::FILTER_LANCZOS' ), 1.0 );
+			$this->image->resizeimage( $new_w, $new_h, Photon_OpenCV::FILTER_LANCZOS, 1.0 );
 		else
 			$this->image->scaleimage( $new_w, $new_h );
 
@@ -1656,7 +1450,7 @@ class Image_Processor {
 		}
 
 		if ( $this->image_has_transparency )
-			$this->image->resizeimage( $end_w, $end_h, constant( PHOTON_BACKEND_CLASS . '::FILTER_LANCZOS' ), 1.0, true );
+			$this->image->resizeimage( $end_w, $end_h, Photon_OpenCV::FILTER_LANCZOS, 1.0, true );
 		else
 			$this->image->scaleimage( $end_w, $end_h, true );
 

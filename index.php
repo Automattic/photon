@@ -30,27 +30,12 @@ $allowed_functions = apply_filters( 'allowed_functions', array(
 
 unset( $allowed_functions['q'] );
 
-if ( ! defined( 'PHOTON_BACKEND_CLASS' ) ) {
-	if ( version_compare( phpversion( 'photon-opencv' ), '0.2.31', '>=' ) ) {
-		define( 'PHOTON_BACKEND_CLASS', 'Photon_OpenCV' );
-	} else {
-		define( 'PHOTON_BACKEND_CLASS', 'Gmagick' );
-	}
-}
-
-function add_webp_to_allowed_types( $types ) {
-	$types[] = 'webp';
-	return $types;
-}
-if ( 'Photon_OpenCV' === PHOTON_BACKEND_CLASS ) {
-	add_filter( 'allowed_types', 'add_webp_to_allowed_types' );
-}
-
 $allowed_types = apply_filters( 'allowed_types', array(
 	'gif',
 	'jpg',
 	'jpeg',
 	'png',
+	'webp',
 ) );
 
 $disallowed_file_headers = apply_filters( 'disallowed_file_headers', array(
@@ -365,7 +350,7 @@ $end_time = microtime( true );
 
 $msec_elapsed = round( ( $end_time - $start_time ) * 1000 );
 
-$lib_used = strtolower( PHOTON_BACKEND_CLASS );
+$lib_used = 'photon_opencv';
 do_action( 'bump_stats', "reqs_{$lib_used}", 1 );
 do_action( 'bump_stats', "msec_{$lib_used}", $msec_elapsed );
 

@@ -298,12 +298,6 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	 * @dataProvider dataWebpIsConvertedToAppropriateFormat
 	 */
 	public function testWebpIsConvertedToAppropriateFormat( $image, $params, $expected_mime) {
-		if ( ! class_exists( 'Photon_OpenCV' ) ) {
-			$gm = new Gmagick();
-			if ( ! in_array( 'WEBP', $gm->queryformats() ) ) {
-				$this->markTestSkipped( 'Test only works if backend supports webp' );
-			}
-		}
 		$data = $this->get_blogs_php_image( $image, $params );
 
 		$finfo = finfo_open();
@@ -327,10 +321,6 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	 * @dataProvider dataAvifAcceptHeaderIsRespected
 	 */
 	public function testAvifAcceptHeaderIsRespected( $headers, $should_be_avif ) {
-		if ( ! class_exists( 'Photon_OpenCV' ) ) {
-			$this->markTestSkipped( 'Test only works with photon-opencv' );
-		}
-
 		$data = $this->get_blogs_php_image( 'foto777-titolo.jpg',
 			array( 'w' => 100 ),
 			$headers,
@@ -353,10 +343,6 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	 * image
 	 */
 	public function testAvifFromLosslessSourceIsLossless() {
-		if ( ! class_exists( 'Photon_OpenCV' ) ) {
-			$this->markTestSkipped( 'Test only works with photon-opencv' );
-		}
-
 		// TODO: expand to test with webp as well
 		$data = $this->get_blogs_php_image( 'fine.png',
 			array( 'quality' => 0 ),
@@ -377,10 +363,6 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	 * Confirms avif quality can be controlled
 	 */
 	public function testAvifObservesQuality() {
-		if ( ! class_exists( 'Photon_OpenCV' ) ) {
-			$this->markTestSkipped( 'Test only works with photon-opencv' );
-		}
-
 		$data = $this->get_blogs_php_image( 'foto777-titolo.jpg' );
 		$original = imagecreatefromstring( $data );
 
@@ -422,10 +404,6 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	 * @dataProvider dataAvifIsTreatedAsAnOptimmization() {
 	 */
 	public function testAvifIsTreatedAsAnOptimmization( $optimizations_disabled ) {
-		if ( ! class_exists( 'Photon_OpenCV' ) ) {
-			$this->markTestSkipped( 'Test only works with photon-opencv' );
-		}
-
 		$defines = "define( 'AVIF_ENCODING_ENABLED', true );";
 		if ( $optimizations_disabled ) {
 			$defines .= "define( 'DISABLE_IMAGE_OPTIMIZATIONS', true );";
@@ -495,10 +473,6 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	 * @dataProvider dataAnimatedImageRequestsRespectClientCapabilities
 	 */
 	public function testAnimatedImageRequestsRespectClientCapabilities( $image, $accept_header, $expected_format ) {
-		if ( ! class_exists( 'Photon_OpenCV' ) ) {
-			$this->markTestSkipped( 'Test only works with photon-opencv' );
-		}
-
 		$data = $this->get_blogs_php_image(
 			$image,
 			array( 'w' => '64' ),

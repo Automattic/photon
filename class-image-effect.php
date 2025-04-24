@@ -25,8 +25,7 @@ class Image_Effect {
 	}
 
 	public function gd_to_optimized( &$image ) {
-		$backend_class = PHOTON_BACKEND_CLASS;
-		$new_image = new $backend_class();
+		$new_image = new Photon_OpenCV();
 
 		$tmp_name = tempnam( '/dev/shm/', 'gd-optimized-' );
 		$file_ptr = fopen( $tmp_name, 'w' );
