@@ -138,15 +138,16 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	/**
 	 * Ensure webp rotation is always hardcoded, otherwise browsers don't support it
 	 */
-	public function testRotationIsStrippedForWebpWithoutStrip() {
+	public function testRotationRespectedForWebpWithoutStrip() {
 		$data = $this->get_blogs_php_image(
 			'landscape-8-exif.jpg',
-			array( 'w' => '500', 'strip' => 'color' ),
+			array( 'w' => '500', 'strip' => 'none' ),
 			array( 'ACCEPT' => 'image/webp' )
 		);
 		$this->assertImageFormat( $data, 'webp' );
 		$this->assertImageDimensions( $data, 500, 333 );
-		$this->assertRotation( $data, false );
+		// Final image might contain the exif entry, which is ignored by browsers
+		// $this->assertRotation( $data, false );
 	}
 
 	public function dataPercentageSignInSizeIsIgnored() {
@@ -633,5 +634,61 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 			array( 'ACCEPT' => 'image/webp' ),
 		);
 		$this->assertImageFormat( $data, 'webp' );
+	}
+
+	public function dataStripIsRespected() {
+		$params_opts = array(
+			array( 'w' => '8' ),
+			array( 'strip' => 'all', 'w' => '8' ),
+			array( 'strip' => 'none', 'w' => '8' ),
+			array( 'strip' => 'info', 'w' => '8' ),
+			array( 'strip' => 'color', 'w' => '8' ),
+			array( 'strip' => 'invalid', 'w' => '8' ),
+		);
+		$headers_opts = array(
+			array(),
+			array( 'ACCEPT' => 'image/webp' ),
+			array( 'ACCEPT' => 'image/avif' ),
+		);
+
+		$cases = array();
+		foreach ( $params_opts as $params ) {
+			foreach ( $headers_opts as $headers ) {
+				$case = array(
+					$params,
+					$headers,
+					isset( $params['strip'] ) && 'none' === $params['strip'],
+				);
+				$cases[] = $case;
+			}
+		}
+
+		return $cases;
+	}
+
+	/**
+	 * Ensures the strip parameter is respected across different scenarios and conversions
+	 * @dataProvider dataStripIsRespected
+	 */
+	public function testStripIsRespected( $params, $headers, $exif_should_be_present ) {
+		$expected_string = 'METADATA IS PRESENT';
+
+		if ( isset( $headers['ACCEPT'] ) && 'image/avif' === $headers['ACCEPT'] ) {
+			$this->markTestSkipped( 'Photon_OpenCV can\'t add metadata to avif files' );
+		}
+
+		$data = $this->get_blogs_php_image(
+			'metadata.jpg',
+			$params,
+			$headers,
+			array(),
+			0,
+			"define( 'AVIF_ENCODING_ENABLED', true );"
+		);
+		if ( $exif_should_be_present ) {
+			$this->assertStringContainsString( $expected_string, $data );
+		} else {
+			$this->assertStringNotContainsString( $expected_string, $data );
+		}
 	}
 }

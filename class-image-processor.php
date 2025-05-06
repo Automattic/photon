@@ -180,7 +180,7 @@ class Image_Processor {
 		$cmd = $this->_OPTIPNG;
 
 		// optipng only supports `all`
-		if ( isset( $_GET['strip'] ) ) {
+		if ( $this->is_metadata_being_stripped() ) {
 			$cmd .= ' -strip all';
 		}
 
@@ -245,19 +245,9 @@ class Image_Processor {
 		register_shutdown_function( 'unlink', $transformed );
 		copy( $file, $transformed );
 
-		$strip = $_GET['strip'] ?? false;
-
 		$cmd = $this->_JPEGOPTIM . ' -T0.0 --all-progressive';
-		switch ( $strip ) {
-			case 'all':
+		if ( $this->is_metadata_being_stripped() ) {
 				$cmd .= ' -f --strip-all';
-				break;
-			case 'info':
-				$cmd .= ' -f --strip-com --strip-exif --strip-iptc';
-				break;
-			case 'color':
-				$cmd .= ' -f --strip-icc';
-				break;
 		}
 		$cmd .= ' -p ' . escapeshellarg( $transformed );
 		exec( $cmd, $o, $e );
@@ -298,18 +288,27 @@ class Image_Processor {
 		return array( 'degrees' => $degrees, 'flopped' => $flopped );
 	}
 
-	private function is_rotation_being_stripped( $strip ) {
-		return in_array( $strip, array( 'all', 'info' ) );
+	private function is_strip_effective( $strip ) {
+		return ! isset( $strip ) || 'none' !== $strip;
 	}
 
-	private function maybe_hardcode_exif_orientation( $strip ) {
-		if ( true === $this->orientation_hardcoded || ! $this->is_rotation_being_stripped( $strip ) ) {
+	private function is_metadata_being_stripped() {
+		return ! isset( $_GET['strip'] ) || $this->is_strip_effective( $_GET['strip'] );
+	}
+
+	private function maybe_hardcode_exif_orientation( $strip = null, $drop_exif = true ) {
+		if ( ! isset( $strip ) ) {
+			$strip = $_GET['strip'] ?? null;
+		}
+		if ( true === $this->orientation_hardcoded || ! $this->is_strip_effective( $strip ) ) {
 			return;
 		}
 
 		$this->image->autoorientimage( Photon_OpenCV::ORIENTATION_UNDEFINED );
 
-		$this->image->setimageprofile( 'EXIF', null );
+		if ( $drop_exif ) {
+			$this->image->setimageprofile( 'EXIF', null );
+		}
 		$this->orientation_hardcoded = true;
 		$this->inverted_axis = false;
 		$this->image_width = $this->image->getimagewidth();
@@ -378,9 +377,7 @@ class Image_Processor {
 		$this->mime_type = 'image/jpeg';
 
 		// Hardcode orientation if it's being stripped
-		if ( isset( $_GET['strip'] ) ) {
-			$this->maybe_hardcode_exif_orientation( $_GET['strip'] );
-		}
+		$this->maybe_hardcode_exif_orientation();
 
 		$this->image->setimageformat( 'JPEG' );
 		$this->image->setcompressionquality( $this->quality );
@@ -415,6 +412,7 @@ class Image_Processor {
 		}
 
 		// Always hardcode exif orientation, as browsers don't support it
+		// and the underlying library has trouble adding metadata to it
 		$this->maybe_hardcode_exif_orientation( 'all' );
 
 		$this->image->setimageformat( 'AVIF' );
@@ -434,7 +432,7 @@ class Image_Processor {
 		register_shutdown_function( 'unlink', $output );
 
 		// Always hardcode exif orientation, as browsers don't support it
-		$this->maybe_hardcode_exif_orientation( 'all' );
+		$this->maybe_hardcode_exif_orientation( 'all', false );
 		$this->image->setimageformat( 'GIF' );
 		$this->image->writeimage( $output );
 
@@ -466,7 +464,7 @@ class Image_Processor {
 		}
 
 		// Always hardcode exif orientation, as browsers don't support it
-		$this->maybe_hardcode_exif_orientation( 'all' );
+		$this->maybe_hardcode_exif_orientation( 'all', $this->is_metadata_being_stripped() );
 
 		$this->image->setimageformat( 'WEBP' );
 		if ( $this->lossless_input || 100 === $requested_quality ) {
@@ -524,13 +522,13 @@ class Image_Processor {
 
 	private function valid_request( $new_w, $new_h ) {
 		// Just serve the original image if:
-		// the requested dims are the same as the source image and we are not changing quality or stripping jpeg info
+		// the requested dims are the same as the source image and we are not changing quality
 		//   or
 		// one or both of the requested image dims are too small
 		//   or
 		// we have upscaled without permission (upscale == false) or have overstepped the upscale limits
 		if ( ( $new_w == $this->image_width && $new_h == $this->image_height &&
-				! ( 'image/jpeg' == $this->mime_type && ( isset( $_GET['quality'] ) || isset( $_GET['strip'] ) ) ) ) ||
+				! ( 'image/jpeg' == $this->mime_type && isset( $_GET['quality'] ) ) ) ||
 			( $new_w < 3 || $new_h < 3 ) ||
 			( $new_w > $this->image_width && $new_h > $this->image_height &&
 				( ! $this->upscale || $new_w > $this->_UPSCALE_MAX_PIXELS || $new_h > $this->_UPSCALE_MAX_PIXELS ) ) ) {
@@ -659,7 +657,7 @@ class Image_Processor {
 		} else {
 			try {
 				$this->image = new Photon_OpenCV();
-				$this->image->readimageblob( $this->image_data );
+				$this->image->readimageblob( $this->image_data, ! $this->is_metadata_being_stripped() );
 			} catch ( Exception $e ) {
 				return false;
 			}
