@@ -395,6 +395,91 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$this->assertLessThan( $bad_error, $good_error );
 	}
 
+	/**
+	 * Confirms that images are not converted to lossy if `quality` is not specified
+	 */
+	public function testLosslessImageIsReturnedWhenQualityIsNotSpecified() {
+		$processed_png = $this->get_blogs_php_image(
+			'same-pixels.png',
+			array( 'w' => 1 )
+		);
+		$this->assertImageFormat( $processed_png, 'png' );
+	}
+
+	public function dataLossyImageIsReturnedWhenQualityIsSpecified() {
+		return array(
+			array( 'fine.png', 'image/webp', 'webp' ), // Png should become lossless webp if webp is requested
+			array( 'long-strip.png', '', 'jpeg' ), // Non-transparent png should become jpeg if 'image/webp' header is not provided
+			array( 'vp8l.webp', 'image/webp', 'webp' ), // lossless webp becomes lossy webp
+			array( 'vp8l.webp', '', 'jpeg' ), // lossless webp becomes jpeg if 'image/web' header is not provided
+			array( 'vp8.webp', '', 'jpeg' ), // lossy webp becomes jpeg if 'image/webp' header is not provided
+
+			array( 'fine.png', 'image/avif', 'avif' ), // png can be converted to lossy avif
+			array( 'vp8l.webp', 'image/avif', 'avif' ), // Lossless webp can be converted to lossy avif
+			array( 'vp8.webp', 'image/avif', 'avif' ), // Lossy webp can be converted to lossy avif
+			array( 'foto777-titolo.jpg', 'image/avif', 'avif' ), // Lossy webp can be converted to lossy avif
+
+			// The following tests are currently disabled because conversion to webp fails with error: `imagecreatefromstring(): gd-webp cannot allocate temporary buffer`
+			// array('tiny-frame.gif', 'image/webp', 'webp'), // Gif can be converted to lossy webp
+			// array('anim.webp', 'image/webp', 'webp'), // animated webp can be made lossy
+			// array('anim.webp', '', 'gif'), // animated webp becomes gif
+		);
+	}
+
+	/**
+	 * Confirms that if quality is specified, lossy conversion is used.
+	 * So, lower `quality` value will result in an image that is more different from the original.
+	 *
+	 * @dataProvider dataLossyImageIsReturnedWhenQualityIsSpecified
+	 */
+	public function testLossyImageIsReturnedWhenQualityIsSpecified( $image, $accept_header, $expected_format ) {
+		$original_data  = file_get_contents( __DIR__ . '/data/' . $image );
+
+		$original_image = imagecreatefromstring( $original_data );
+
+		$quality_80_data = $this->get_blogs_php_image(
+			$image,
+			array( 'quality' => 80 ),
+			array( 'ACCEPT' => $accept_header ),
+			array(),
+			0,
+			"define( 'AVIF_ENCODING_ENABLED', true );"
+		);
+		$this->assertImageFormat( $quality_80_data, $expected_format );
+		$quality_80_image = imagecreatefromstring( $quality_80_data );
+		$quality_80_error = $this->getSumOfSquarePixelDistances( $original_image, $quality_80_image );
+
+		$quality_50_data = $this->get_blogs_php_image(
+			$image,
+			array( 'quality' => 50 ),
+			array( 'ACCEPT' => $accept_header ),
+			array(),
+			0,
+			"define( 'AVIF_ENCODING_ENABLED', true );"
+		);
+		$this->assertImageFormat( $quality_50_data, $expected_format );
+		$quality_50_image = imagecreatefromstring( $quality_50_data );
+		$quality_50_error = $this->getSumOfSquarePixelDistances( $original_image, $quality_50_image );
+
+		$this->assertLessThan( $quality_50_error, $quality_80_error ); // $quality_80_error < $quality_50_error;
+	}
+
+	// Transparent PNGs should always be lossless, even if quality is specified
+	public function testTransparentPngStaysTransparentPngEvenWithQuality() {
+		$data = $this->get_blogs_php_image(
+			'recebeu.png',
+			array( 'quality' => 50 )
+		);
+		$this->assertImageFormat( $data, 'png' );
+
+		$image = imagecreatefromstring( $data );
+		$first_pixel = imagecolorat( $image, 0, 0 );
+		$first_pixel = imagecolorsforindex( $image, $first_pixel );
+
+		$this->assertGreaterThan( 0, $first_pixel['alpha'] );
+		$this->assertNotFalse( $image, 'Image should be a valid PNG' );
+	}
+
 	public function dataAvifIsTreatedAsAnOptimmization() {
 		return array( array( false ), array( true ) );
 	}

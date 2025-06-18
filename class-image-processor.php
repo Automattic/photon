@@ -473,6 +473,7 @@ class Image_Processor {
 			$this->image->setimageoption( 'WEBP', 'lossless', 'true' );
 		} else {
 			$this->image->setcompressionquality( $this->quality );
+			$this->image->setimageoption( 'WEBP', 'lossless', 'false' );
 		}
 
 		if ( ! $this->_DISABLE_IMAGE_OPTIMIZATIONS ) {
@@ -869,6 +870,13 @@ class Image_Processor {
 				unset( $args[ $arg ] );
 				break;
 			}
+		}
+
+		// If user requested a quality < 100, enforce lossy compression
+		$requested_quality = intval( $this->quality );
+		$should_use_quality = $requested_quality > 0 && $requested_quality < 100; 
+		if ( $should_use_quality ) {
+			$this->lossless_input = false;
 		}
 
 		if ( 'Gif_Image' === get_class( $this->image ) ) {

@@ -1,5 +1,6 @@
 <?php
 abstract class PhotonBaseTestcase extends PHPUnit\Framework\TestCase {
+	// Returns a positive integer. The higher the value, the more different the images are.
 	protected function getSumOfSquarePixelDistances( $image1, $image2, $check_only_overlap = false) {
 		$width1 = imagesx( $image1 );
 		$height1 = imagesy( $image1 );
