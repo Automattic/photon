@@ -204,7 +204,7 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	 * @dataProvider dataBadExifDataCanBeStrippedFromPNG
 	 */
 	public function testBadExifDataCanBeStrippedFromPNG( $image, $params ) {
-		$data = $this->get_blogs_php_image( $image, $params );
+		$data   = $this->get_blogs_php_image( $image, $params );
 		$chunks = $this->getPNGChunks( $data );
 		$this->assertNotContains( 'eXIf', $chunks );
 	}
@@ -396,9 +396,9 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	}
 
 	/**
-	 * Confirms that images are not converted to lossy if `quality` is not specified
+	 * Confirms that images are not converted to lossy if `quality` or `allow_lossy` is not specified
 	 */
-	public function testLosslessImageIsReturnedWhenQualityIsNotSpecified() {
+	public function testLosslessImageIsReturnedWhenQualityOrAllowLossyIsNotSpecified() {
 		$processed_png = $this->get_blogs_php_image(
 			'same-pixels.png',
 			array( 'w' => 1 )
@@ -406,13 +406,14 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$this->assertImageFormat( $processed_png, 'png' );
 	}
 
-	public function dataLossyImageIsReturnedWhenQualityIsSpecified() {
+	public function dataLossyImageIsReturned() {
 		return array(
 			array( 'fine.png', 'image/webp', 'webp' ), // Png should become lossless webp if webp is requested
 			array( 'long-strip.png', '', 'jpeg' ), // Non-transparent png should become jpeg if 'image/webp' header is not provided
 			array( 'vp8l.webp', 'image/webp', 'webp' ), // lossless webp becomes lossy webp
 			array( 'vp8l.webp', '', 'jpeg' ), // lossless webp becomes jpeg if 'image/web' header is not provided
-			array( 'vp8.webp', '', 'jpeg' ), // lossy webp becomes jpeg if 'image/webp' header is not provided
+			array( 'vp8.webp', '', 'jpeg' ), // lossy webp becomes jpeg when other formats are not supported
+			array( 'vp8xl.webp', '', 'jpeg' ), // lossless webp becomes jpeg when other formats are not supported
 
 			array( 'fine.png', 'image/avif', 'avif' ), // png can be converted to lossy avif
 			array( 'vp8l.webp', 'image/avif', 'avif' ), // Lossless webp can be converted to lossy avif
@@ -430,7 +431,7 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	 * Confirms that if quality is specified, lossy conversion is used.
 	 * So, lower `quality` value will result in an image that is more different from the original.
 	 *
-	 * @dataProvider dataLossyImageIsReturnedWhenQualityIsSpecified
+	 * @dataProvider dataLossyImageIsReturned
 	 */
 	public function testLossyImageIsReturnedWhenQualityIsSpecified( $image, $accept_header, $expected_format ) {
 		$original_data  = file_get_contents( __DIR__ . '/data/' . $image );
@@ -464,6 +465,21 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$this->assertLessThan( $quality_50_error, $quality_80_error ); // $quality_80_error < $quality_50_error;
 	}
 
+	/**
+	 * @dataProvider dataLossyImageIsReturned
+	 */
+	public function testAllowLossyConvertsToLossyFormats( $image, $accept_header, $expected_format ) {
+		$image_with_allow_lossy = $this->get_blogs_php_image(
+			$image,
+			array( 'allow_lossy' => 1 ),
+			array( 'ACCEPT' => $accept_header ),
+			array(),
+			0,
+			"define( 'AVIF_ENCODING_ENABLED', true );"
+		);
+		$this->assertImageFormat( $image_with_allow_lossy, $expected_format );
+	}
+
 	// Transparent PNGs should always be lossless, even if quality is specified
 	public function testTransparentPngStaysTransparentPngEvenWithQuality() {
 		$data = $this->get_blogs_php_image(
@@ -473,6 +489,22 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$this->assertImageFormat( $data, 'png' );
 
 		$image = imagecreatefromstring( $data );
+		$first_pixel = imagecolorat( $image, 0, 0 );
+		$first_pixel = imagecolorsforindex( $image, $first_pixel );
+
+		$this->assertGreaterThan( 0, $first_pixel['alpha'] );
+		$this->assertNotFalse( $image, 'Image should be a valid PNG' );
+	}
+
+	// Transparent PNGs should be lossless if other formats are not supported, even if allow_lossy is set
+	public function testTransparentPngStaysTransparentPngEvenWithAllowLossy() {
+		$data = $this->get_blogs_php_image(
+			'recebeu.png',
+			array( 'allow_lossy' => '1' )
+		);
+		$this->assertImageFormat( $data, 'png' );
+
+		$image       = imagecreatefromstring( $data );
 		$first_pixel = imagecolorat( $image, 0, 0 );
 		$first_pixel = imagecolorsforindex( $image, $first_pixel );
 
@@ -586,6 +618,7 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$data = $this->get_blogs_php_image(
 			'lossy-transp.webp',
 			array( 'w' => '200' ),
+			array( 'allow_lossy' => 1 )
 		);
 		$this->assertImageFormat( $data, 'png' );
 	}

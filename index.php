@@ -323,6 +323,12 @@ foreach ( $disallowed_file_headers as $file_header ) {
 		httpdie( '400 Bad Request', 'Error 0002. The type of image you are trying to process is not allowed.' );
 }
 
+$lossy_requested = false;
+if ( isset( $_GET['allow_lossy'] ) && 1 == intval( $_GET['allow_lossy'] ) ) {
+	do_action( 'bump_stats', 'allow_lossy_requests', 1 );
+	$lossy_requested = true;
+}
+
 $img_proc = new Image_Processor();
 if ( ! $img_proc )
 	httpdie( '500 Internal Server Error', 'Error 0003. Unable to load the image.' );
@@ -342,7 +348,8 @@ if ( ! $img_proc->load_image() )
 if ( ! in_array( $img_proc->image_format, $allowed_types ) )
 	httpdie( '400 Bad Request', 'Error 0005. The type of image you are trying to process is not allowed.' );
 
-$original_mime_type = $img_proc->mime_type;
+$is_input_lossless    = $img_proc->lossless_input;
+$original_mime_type   = $img_proc->mime_type;
 
 $start_time = microtime( true );
 $img_proc->process_image();
@@ -364,3 +371,12 @@ $original_type = substr( $original_mime_type, 6 );
 $final_type = substr( $img_proc->mime_type, 6 );
 do_action( 'bump_stats', "image_{$original_type}_as_{$final_type}" );
 do_action( 'bump_stats', "{$original_type}_bytes_saved", $img_proc->bytes_saved );
+
+if ( $lossy_requested && ! $img_proc->lossy_compression_used ) {
+	do_action( 'bump_stats', 'lossy_could_not_be_served', 1 );
+}
+
+// bytes saved *only* because of lossy compression
+if ( $is_input_lossless && $lossy_requested && $img_proc->lossy_compression_used && 0 === count( $img_proc->processed ) ) {
+	do_action( 'bump_stats', 'bytes_saved_from_lossy_compression', $img_proc->bytes_saved ); // Can be negative in cases when lossy compression was more expensive than lossless.
+}

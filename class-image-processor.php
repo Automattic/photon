@@ -43,6 +43,7 @@ class Image_Processor {
 	private $orientation_hardcoded = false;
 	private $lossless_input = false;
 	private $animated_input = false;
+	private $allow_lossy    = false;
 
 	public static $allowed_functions = array( 'w', 'h', 'crop',
 			'crop_offset', 'resize', 'fit', 'lb', 'ulb', 'filter',
@@ -66,6 +67,7 @@ class Image_Processor {
 	private $processed = array();
 	private $supported_formats = null;
 	private $inverted_axis = false;
+	private $lossy_compression_used = false;
 
 	function __construct() {
 		// These constants should be defined externally to override the defaults
@@ -374,7 +376,8 @@ class Image_Processor {
 			$this->quality = $this->_JPG_MAX_QUALITY;
 		}
 
-		$this->mime_type = 'image/jpeg';
+		$this->mime_type              = 'image/jpeg';
+		$this->lossy_compression_used = true;
 
 		// Hardcode orientation if it's being stripped
 		$this->maybe_hardcode_exif_orientation();
@@ -419,8 +422,14 @@ class Image_Processor {
 		$this->image->setcompressionquality( $this->quality );
 		if ( $this->lossless_input ) {
 			$this->image->setimageoption( 'AVIF', 'lossless', 'true' );
+		} else {
+			$this->lossy_compression_used = true;
 		}
 		$this->image->writeimage( $output );
+
+		$o_size            = strlen( $this->image_data );
+		$n_size            = filesize( $output );
+		$this->bytes_saved = $o_size - $n_size;
 
 		$this->mime_type = 'image/avif';
 		$this->send_headers( filesize( $output ) );
@@ -474,6 +483,7 @@ class Image_Processor {
 		} else {
 			$this->image->setcompressionquality( $this->quality );
 			$this->image->setimageoption( 'WEBP', 'lossless', 'false' );
+			$this->lossy_compression_used = true;
 		}
 
 		if ( ! $this->_DISABLE_IMAGE_OPTIMIZATIONS ) {
@@ -486,6 +496,10 @@ class Image_Processor {
 			do_action( 'bump_stats', 'direct_webp_write_fail' );
 			return false;
 		}
+
+		$o_size            = strlen( $this->image_data );
+		$n_size            = filesize( $output );
+		$this->bytes_saved = $o_size - $n_size;
 
 		$this->mime_type = 'image/webp';
 		$this->send_headers( filesize( $output ) );
@@ -725,6 +739,10 @@ class Image_Processor {
 		if ( isset( $_GET['quality'] ) && 0 != intval( $_GET['quality'] ) )
 			$this->quality = intval( $_GET['quality'] );
 
+		if ( isset( $_GET['allow_lossy'] ) && 1 == intval( $_GET['allow_lossy'] ) ) {
+			$this->allow_lossy = true;
+		}
+
 		$args = $this->get_transformation_args();
 
 		// This type of crop is always processed first and the rest of the
@@ -873,9 +891,9 @@ class Image_Processor {
 		}
 
 		// If user requested a quality < 100, enforce lossy compression
-		$requested_quality = intval( $this->quality );
-		$should_use_quality = $requested_quality > 0 && $requested_quality < 100; 
-		if ( $should_use_quality ) {
+		$requested_quality  = intval( $this->quality );
+		$should_use_quality = $requested_quality > 0 && $requested_quality < 100;
+		if ( $should_use_quality || $this->allow_lossy ) {
 			$this->lossless_input = false;
 		}
 
