@@ -918,7 +918,7 @@ class Image_Processor {
 				$this->quality = $this->jpeg_details['q'];
 			}
 
-			if ( ! $this->animated_input && ! $this->_DISABLE_IMAGE_OPTIMIZATIONS && in_array( 'avif', $this->supported_formats, true ) ) {
+			if ( ! $this->animated_input && ! $this->lossless_input && ! $this->_DISABLE_IMAGE_OPTIMIZATIONS && in_array( 'avif', $this->supported_formats, true ) ) {
 				$this->compress_and_send_avif();
 				return;
 			}

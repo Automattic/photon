@@ -344,6 +344,7 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	 * image
 	 */
 	public function testAvifFromLosslessSourceIsLossless() {
+		$this->markTestSkipped( 'Temporarily disabled: Conversion of lossless input to avif is currently not supported.' );
 		// TODO: expand to test with webp as well
 		$data = $this->get_blogs_php_image( 'fine.png',
 			array( 'quality' => 0 ),
@@ -435,34 +436,48 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 	 */
 	public function testLossyImageIsReturnedWhenQualityIsSpecified( $image, $accept_header, $expected_format ) {
 		$original_data  = file_get_contents( __DIR__ . '/data/' . $image );
+		$higher_quality = 'avif' === $expected_format ? 44 : 80;
+		$lower_quality  = 'avif' === $expected_format ? 30 : 50;
 
 		$original_image = imagecreatefromstring( $original_data );
 
-		$quality_80_data = $this->get_blogs_php_image(
+		$higher_quality_data = $this->get_blogs_php_image(
 			$image,
-			array( 'quality' => 80 ),
+			array( 'quality' => $higher_quality ),
 			array( 'ACCEPT' => $accept_header ),
 			array(),
 			0,
 			"define( 'AVIF_ENCODING_ENABLED', true );"
 		);
-		$this->assertImageFormat( $quality_80_data, $expected_format );
-		$quality_80_image = imagecreatefromstring( $quality_80_data );
-		$quality_80_error = $this->getSumOfSquarePixelDistances( $original_image, $quality_80_image );
+		$this->assertImageFormat( $higher_quality_data, $expected_format );
+		$higher_quality_image = imagecreatefromstring( $higher_quality_data );
+		$higher_quality_error = $this->getSumOfSquarePixelDistances( $original_image, $higher_quality_image );
 
-		$quality_50_data = $this->get_blogs_php_image(
+		$lower_quality_data = $this->get_blogs_php_image(
 			$image,
-			array( 'quality' => 50 ),
+			array( 'quality' => $lower_quality ),
 			array( 'ACCEPT' => $accept_header ),
 			array(),
 			0,
 			"define( 'AVIF_ENCODING_ENABLED', true );"
 		);
-		$this->assertImageFormat( $quality_50_data, $expected_format );
-		$quality_50_image = imagecreatefromstring( $quality_50_data );
-		$quality_50_error = $this->getSumOfSquarePixelDistances( $original_image, $quality_50_image );
+		$this->assertImageFormat( $lower_quality_data, $expected_format );
+		$lower_quality_image = imagecreatefromstring( $lower_quality_data );
+		$lower_quality_error = $this->getSumOfSquarePixelDistances( $original_image, $lower_quality_image );
 
-		$this->assertLessThan( $quality_50_error, $quality_80_error ); // $quality_80_error < $quality_50_error;
+		$this->assertLessThan( $lower_quality_error, $higher_quality_error ); // $quality_80_error < $quality_50_error;
+	}
+
+	public function testAvifIsNotReturnedForLosslessInputs() {
+		$image_with_allow_lossy = $this->get_blogs_php_image(
+			'fine.png',
+			array( 'w' => 100 ),
+			array( 'ACCEPT' => 'image/avif' ),
+			array(),
+			0,
+			"define( 'AVIF_ENCODING_ENABLED', true );"
+		);
+		$this->assertImageFormat( $image_with_allow_lossy, 'png' );
 	}
 
 	/**
