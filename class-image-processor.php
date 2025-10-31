@@ -77,7 +77,7 @@ class Image_Processor {
 		$this->_PNG_COMPRESSION_FILTER           = defined( 'PNG_COMPRESSION_FILTER' ) ? PNG_COMPRESSION_FILTER : 1;
 		$this->_WEBP_MAX_QUALITY                 = defined( 'WEBP_MAX_QUALITY' ) ? WEBP_MAX_QUALITY : 100;
 		$this->_AVIF_MAX_QUALITY                 = defined( 'AVIF_MAX_QUALITY' ) ? AVIF_MAX_QUALITY : 100;
-		$this->_AVIF_ENCODING_ENABLED            = defined( 'AVIF_ENCODING_ENABLED' ) ? AVIF_ENCODING_ENABLED : false;
+		$this->_AVIF_ENCODING_ENABLED            = defined( 'AVIF_ENCODING_ENABLED' ) ? AVIF_ENCODING_ENABLED : true;
 		$this->_UPSCALE_MAX_PIXELS               = defined( 'UPSCALE_MAX_PIXELS' ) ? UPSCALE_MAX_PIXELS : 1024;
 		$this->_UPSCALE_MAX_PIXELS_GIF           = defined( 'UPSCALE_MAX_PIXELS_GIF' ) ? UPSCALE_MAX_PIXELS_GIF : 1024;
 		$this->_IMAGE_MAX_WIDTH                  = defined( 'IMAGE_MAX_WIDTH' ) ? IMAGE_MAX_WIDTH : 20000;

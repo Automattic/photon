@@ -91,7 +91,7 @@ if ( ! defined( 'UPSCALE_MAX_PIXELS' ) )
 	define( 'UPSCALE_MAX_PIXELS', 2000 );
 
 if ( ! defined( 'AVIF_ENCODING_ENABLED' ) )
-	define( 'AVIF_ENCODING_ENABLED', false );
+	define( 'AVIF_ENCODING_ENABLED', true );
 
 // Allow smaller upscales for GIFs, compared to the other image types
 if ( ! defined( 'UPSCALE_MAX_PIXELS_GIF' ) )
