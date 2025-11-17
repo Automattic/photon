@@ -36,7 +36,6 @@ $allowed_types = apply_filters( 'allowed_types', array(
 	'jpeg',
 	'png',
 	'webp',
-	'avif'
 ) );
 
 $disallowed_file_headers = apply_filters( 'disallowed_file_headers', array(
@@ -78,7 +77,7 @@ define( 'JPG_MAX_QUALITY', 89 );
 define( 'PNG_MAX_QUALITY', 80 );
 define( 'WEBP_MAX_QUALITY', 80 );
 if ( ! defined( 'AVIF_MAX_QUALITY' ) )
-	define( 'AVIF_MAX_QUALITY', 44 );
+	define( 'AVIF_MAX_QUALITY', 62 );
 
 // The 'w' and 'h' parameter are processed distinctly
 define( 'ALLOW_DIMS_CHAINING', true );
@@ -91,7 +90,7 @@ if ( ! defined( 'UPSCALE_MAX_PIXELS' ) )
 	define( 'UPSCALE_MAX_PIXELS', 2000 );
 
 if ( ! defined( 'AVIF_ENCODING_ENABLED' ) )
-	define( 'AVIF_ENCODING_ENABLED', true );
+	define( 'AVIF_ENCODING_ENABLED', false );
 
 // Allow smaller upscales for GIFs, compared to the other image types
 if ( ! defined( 'UPSCALE_MAX_PIXELS_GIF' ) )
@@ -242,6 +241,7 @@ function fetch_raw_data( $url, $timeout = 10, $connect_timeout = 3, $max_redirs 
 					httpdie( '400 Bad Request', 'You can only process images up to ' . $GLOBALS['remote_image_max_size'] . ' bytes.' );
 				}
 			}
+
 			return strlen( $header );
 		},
 		CURLOPT_WRITEFUNCTION        => function( $ch, $data ) {
@@ -379,9 +379,4 @@ if ( $lossy_requested && ! $img_proc->lossy_compression_used ) {
 // bytes saved *only* because of lossy compression
 if ( $is_input_lossless && $lossy_requested && $img_proc->lossy_compression_used && 0 === count( $img_proc->processed ) ) {
 	do_action( 'bump_stats', 'bytes_saved_from_lossy_compression', $img_proc->bytes_saved ); // Can be negative in cases when lossy compression was more expensive than lossless.
-}
-
-// Monitor avif processing time to check if async processing is needed 
-if ( 'avif' === $final_type ) {
-	do_action( 'bump_stats', "avif_processing_msec", $msec_elapsed );
 }
