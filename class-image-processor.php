@@ -697,6 +697,10 @@ class Image_Processor {
 				$webp_chunks = $this->get_webp_chunks();
 				$this->lossless_input = $this->is_lossless_webp( $webp_chunks );
 				$this->animated_input = $this->is_animated_webp( $webp_chunks );
+			} elseif ( 'avif' == $this->image_format ) {
+				$this->mime_type = 'image/avif';
+				$this->lossless_input = false;
+				$this->animated_input = false;
 			} else {
 				$this->mime_type = 'application/octet-stream';
 			}

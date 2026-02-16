@@ -36,6 +36,7 @@ $allowed_types = apply_filters( 'allowed_types', array(
 	'jpeg',
 	'png',
 	'webp',
+	'avif'
 ) );
 
 $disallowed_file_headers = apply_filters( 'disallowed_file_headers', array(

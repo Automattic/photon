@@ -306,6 +306,29 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$this->assertEquals( $expected_mime, $mime );
 	}
 
+	public function dataAvifIsConvertedToAppropriateFormat() {
+		return array(
+			// Converted to webp if client supports it
+			array( 'opaque_avif.avif', array( 'w' => 100 ), array( 'ACCEPT' => 'image/webp,image/avif' ), 'image/webp' ),
+			array( 'transparent_avif.avif', array( 'w' => 100 ), array( 'ACCEPT' => 'image/webp' ), 'image/webp' ),
+			// Converted to jpg if webp is not supported
+			array( 'opaque_avif.avif', array( 'w' => 100 ), array(), 'image/jpeg' ),
+			// Transparent images are converted to png if webp is not supported
+			array( 'transparent_avif.avif', array( 'w' => 100 ), array(), 'image/png' ),
+		);
+	}
+
+	/**
+	 * @dataProvider dataAvifIsConvertedToAppropriateFormat
+	 */
+	public function testAvifIsConvertedToAppropriateFormat( $image, $params, $headers, $expected_mime ) {
+		$data = $this->get_blogs_php_image( $image, $params, $headers );
+
+		$finfo = finfo_open();
+		$mime = finfo_buffer( $finfo, $data, FILEINFO_MIME_TYPE );
+		$this->assertEquals( $expected_mime, $mime );
+	}
+
 	public function dataAvifAcceptHeaderIsRespected() {
 		return array(
 			array( array( 'ACCEPT' => 'image/avif' ), true ),
