@@ -106,6 +106,20 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$this->assertLessThan( $error_from_default, $error_from_max );
 	}
 
+	/**
+	 * Requesting a JPEG with `quality=20` and no other parameters must force
+	 * a re-encode at the lower quality, producing a smaller payload than the
+	 * untransformed request.
+	 */
+	public function testQualityOnlyParameterShrinksJpeg() {
+		$image = 'foto777-titolo.jpg';
+
+		$baseline_data = $this->get_blogs_php_image( $image );
+		$low_quality_data = $this->get_blogs_php_image( $image, array( 'quality' => 20 ) );
+
+		$this->assertLessThan( strlen( $baseline_data ), strlen( $low_quality_data ) );
+	}
+
 	public function dataBothImageLimitsAreEnforced() {
 		/* Both images are above the 20000px limit in only one dimension */
 		return array(

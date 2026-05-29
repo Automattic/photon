@@ -53,6 +53,7 @@ class Image_Processor {
 	private $jpeg_details = null;
 	private $upscale = null;
 	private $quality = null;
+	private $quality_explicitly_set = false;
 	private $norm_color_profile = true;
 	public $send_last_modified_header = true;
 	private $send_nosniff_header = true;
@@ -339,6 +340,9 @@ class Image_Processor {
 		// From the official documentation http://www.graphicsmagick.org/wand/magick_wand.html
 		// `the quality value sets the zlib compression level (quality / 10) and filter-type (quality % 10)`
 		$this->image->setcompressionquality( $this->_PNG_ZLIB_COMPRESSION_LEVEL * 10 + $this->_PNG_COMPRESSION_FILTER );
+		if ( $this->quality_explicitly_set ) {
+			$this->image->forcereencode();
+		}
 		$this->image->setimageformat( 'PNG' );
 		$this->image->writeimage( $output );
 
@@ -384,6 +388,9 @@ class Image_Processor {
 
 		$this->image->setimageformat( 'JPEG' );
 		$this->image->setcompressionquality( $this->quality );
+		if ( $this->quality_explicitly_set ) {
+			$this->image->forcereencode();
+		}
 		$this->image->writeimage( $output );
 
 		$o_size = filesize( $output );
@@ -420,6 +427,9 @@ class Image_Processor {
 
 		$this->image->setimageformat( 'AVIF' );
 		$this->image->setcompressionquality( $this->quality );
+		if ( $this->quality_explicitly_set ) {
+			$this->image->forcereencode();
+		}
 		if ( $this->lossless_input ) {
 			$this->image->setimageoption( 'AVIF', 'lossless', 'true' );
 		} else {
@@ -484,6 +494,9 @@ class Image_Processor {
 			$this->image->setcompressionquality( $this->quality );
 			$this->image->setimageoption( 'WEBP', 'lossless', 'false' );
 			$this->lossy_compression_used = true;
+		}
+		if ( $this->quality_explicitly_set ) {
+			$this->image->forcereencode();
 		}
 
 		if ( ! $this->_DISABLE_IMAGE_OPTIMIZATIONS ) {
@@ -740,8 +753,10 @@ class Image_Processor {
 
 	public function process_image() {
 		$this->upscale = isset( $_GET['upscale'] ) && '1' == $_GET['upscale'];
-		if ( isset( $_GET['quality'] ) && 0 != intval( $_GET['quality'] ) )
+		if ( isset( $_GET['quality'] ) && 0 != intval( $_GET['quality'] ) ) {
 			$this->quality = intval( $_GET['quality'] );
+			$this->quality_explicitly_set = true;
+		}
 
 		if ( isset( $_GET['allow_lossy'] ) && 1 == intval( $_GET['allow_lossy'] ) ) {
 			$this->allow_lossy = true;
