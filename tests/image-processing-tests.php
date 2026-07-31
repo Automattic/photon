@@ -846,4 +846,34 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 			$this->assertStringNotContainsString( $expected_string, $data );
 		}
 	}
+
+	public function dataDigitalSourceTypeSurvivesStrip() {
+		return array(
+			array( 'ai-generated.jpg', array() ),
+			array( 'ai-generated.jpg', array( 'ACCEPT' => 'image/webp' ) ),
+			array( 'ai-generated.png', array() ),
+			array( 'ai-generated.png', array( 'ACCEPT' => 'image/webp' ) ),
+		);
+	}
+
+	/**
+	 * Ensures the IPTC digitalSourceType marker, which flags an image as AI generated,
+	 * is retained when the rest of the metadata is stripped. The fixtures also carry an
+	 * unrelated XMP property, which must not survive.
+	 *
+	 * @dataProvider dataDigitalSourceTypeSurvivesStrip
+	 */
+	public function testDigitalSourceTypeSurvivesStrip( $image, $headers ) {
+		$digital_source_type = 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia';
+		$strippable_xmp      = 'XMP THAT SHOULD BE STRIPPED';
+
+		$data = $this->get_blogs_php_image(
+			$image,
+			array( 'w' => '8', 'strip' => 'all' ),
+			$headers
+		);
+
+		$this->assertStringContainsString( $digital_source_type, $data );
+		$this->assertStringNotContainsString( $strippable_xmp, $data );
+	}
 }

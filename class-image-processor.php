@@ -182,11 +182,6 @@ class Image_Processor {
 
 		$cmd = $this->_OPTIPNG;
 
-		// optipng only supports `all`
-		if ( $this->is_metadata_being_stripped() ) {
-			$cmd .= ' -strip all';
-		}
-
 		$cmd .= " $flags -clobber -force -out " . escapeshellarg( $transformed ) . ' ' . escapeshellarg( $file ) . ' >/dev/null 2>&1';
 		exec( $cmd, $o, $e );
 
@@ -249,9 +244,6 @@ class Image_Processor {
 		copy( $file, $transformed );
 
 		$cmd = $this->_JPEGOPTIM . ' -T0.0 --all-progressive';
-		if ( $this->is_metadata_being_stripped() ) {
-				$cmd .= ' -f --strip-all';
-		}
 		$cmd .= ' -p ' . escapeshellarg( $transformed );
 		exec( $cmd, $o, $e );
 
@@ -296,10 +288,24 @@ class Image_Processor {
 	}
 
 	private function is_metadata_being_stripped() {
-		return ! isset( $_GET['strip'] ) || $this->is_strip_effective( $_GET['strip'] );
+		return $this->is_strip_effective( $_GET['strip'] );
 	}
 
-	private function maybe_hardcode_exif_orientation( $strip = null, $drop_exif = true ) {
+	private function maybe_strip_metadata( $strip = null ) {
+		if ( ! isset( $strip ) ) {
+			$strip = $_GET['strip'] ?? null;
+		}
+		if ( ! $this->is_strip_effective( $strip ) ) {
+			return;
+		}
+
+		// Strip profiles while maintaining digital source data
+		$this->image->setimageprofile( 'EXIF', null, true );
+		$this->image->setimageprofile( 'XMP', null, true );
+		$this->image->setimageprofile( 'IPTC', null, true );
+	}
+
+	private function maybe_hardcode_exif_orientation( $strip = null ) {
 		if ( ! isset( $strip ) ) {
 			$strip = $_GET['strip'] ?? null;
 		}
@@ -309,9 +315,6 @@ class Image_Processor {
 
 		$this->image->autoorientimage( Photon_OpenCV::ORIENTATION_UNDEFINED );
 
-		if ( $drop_exif ) {
-			$this->image->setimageprofile( 'EXIF', null );
-		}
 		$this->orientation_hardcoded = true;
 		$this->inverted_axis = false;
 		$this->image_width = $this->image->getimagewidth();
@@ -336,6 +339,9 @@ class Image_Processor {
 		}
 
 		$this->mime_type = 'image/png';
+
+		$this->maybe_hardcode_exif_orientation();
+		$this->maybe_strip_metadata();
 
 		// From the official documentation http://www.graphicsmagick.org/wand/magick_wand.html
 		// `the quality value sets the zlib compression level (quality / 10) and filter-type (quality % 10)`
@@ -385,6 +391,7 @@ class Image_Processor {
 
 		// Hardcode orientation if it's being stripped
 		$this->maybe_hardcode_exif_orientation();
+		$this->maybe_strip_metadata();
 
 		$this->image->setimageformat( 'JPEG' );
 		$this->image->setcompressionquality( $this->quality );
@@ -424,6 +431,7 @@ class Image_Processor {
 		// Always hardcode exif orientation, as browsers don't support it
 		// and the underlying library has trouble adding metadata to it
 		$this->maybe_hardcode_exif_orientation( 'all' );
+		$this->maybe_strip_metadata( 'all' );
 
 		$this->image->setimageformat( 'AVIF' );
 		$this->image->setcompressionquality( $this->quality );
@@ -452,6 +460,7 @@ class Image_Processor {
 
 		// Always hardcode exif orientation, as browsers don't support it
 		$this->maybe_hardcode_exif_orientation( 'all', false );
+		$this->maybe_strip_metadata();
 		$this->image->setimageformat( 'GIF' );
 		$this->image->writeimage( $output );
 
@@ -484,6 +493,7 @@ class Image_Processor {
 
 		// Always hardcode exif orientation, as browsers don't support it
 		$this->maybe_hardcode_exif_orientation( 'all', $this->is_metadata_being_stripped() );
+		$this->maybe_strip_metadata();
 
 		$this->image->setimageformat( 'WEBP' );
 		if ( $this->lossless_input || 100 === $requested_quality ) {
@@ -500,7 +510,7 @@ class Image_Processor {
 		}
 
 		if ( ! $this->_DISABLE_IMAGE_OPTIMIZATIONS ) {
-			$this->image->setimageoption( 'WEBP', 'minimize_size', 'true' );  
+			$this->image->setimageoption( 'WEBP', 'minimize_size', 'true' );
 		}
 
 		try {
@@ -685,7 +695,7 @@ class Image_Processor {
 		} else {
 			try {
 				$this->image = new Photon_OpenCV();
-				$this->image->readimageblob( $this->image_data, ! $this->is_metadata_being_stripped() );
+				$this->image->readimageblob( $this->image_data, true );
 			} catch ( Exception $e ) {
 				return false;
 			}
