@@ -459,7 +459,7 @@ class Image_Processor {
 		register_shutdown_function( 'unlink', $output );
 
 		// Always hardcode exif orientation, as browsers don't support it
-		$this->maybe_hardcode_exif_orientation( 'all', false );
+		$this->maybe_hardcode_exif_orientation( 'all' );
 		$this->maybe_strip_metadata();
 		$this->image->setimageformat( 'GIF' );
 		$this->image->writeimage( $output );
@@ -492,7 +492,7 @@ class Image_Processor {
 		}
 
 		// Always hardcode exif orientation, as browsers don't support it
-		$this->maybe_hardcode_exif_orientation( 'all', $this->is_metadata_being_stripped() );
+		$this->maybe_hardcode_exif_orientation( 'all' );
 		$this->maybe_strip_metadata();
 
 		$this->image->setimageformat( 'WEBP' );
