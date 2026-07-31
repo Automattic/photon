@@ -288,7 +288,7 @@ class Image_Processor {
 	}
 
 	private function is_metadata_being_stripped() {
-		return $this->is_strip_effective( $_GET['strip'] );
+		return $this->is_strip_effective( $_GET['strip'] ?? null );
 	}
 
 	private function maybe_strip_metadata( $strip = null ) {
