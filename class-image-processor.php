@@ -163,9 +163,13 @@ class Image_Processor {
 		}
 	}
 
+	private function silent_unlink( $file ) {
+		@unlink( $file );
+	}
+
 	private function pngcrush( $file ) {
 		$transformed = tempnam( '/dev/shm/', 'crush-post-' );
-		register_shutdown_function( 'unlink', $transformed );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $transformed );
 
 		$cmd = $this->_PNGCRUSH . ' ' . escapeshellarg( $file ) . ' ' . escapeshellarg( $transformed ) . ' 2>&1';
 		exec( $cmd, $o, $e );
@@ -177,8 +181,8 @@ class Image_Processor {
 
 	private function optipng( $file, $flags = '' ) {
 		$transformed = tempnam( '/dev/shm/', 'opti-post-' );
-		register_shutdown_function( 'unlink', $transformed );
-		register_shutdown_function( 'unlink', $transformed . '.bak' );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $transformed );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $transformed . '.bak' );
 
 		$cmd = $this->_OPTIPNG;
 
@@ -192,7 +196,7 @@ class Image_Processor {
 
 	private function pngquant( $file, $flags = '' ) {
 		$transformed = tempnam( '/dev/shm/', 'quant-post' );
-		register_shutdown_function( 'unlink', $transformed );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $transformed );
 
 		$cmd = $this->_PNGQUANT;
 
@@ -206,7 +210,7 @@ class Image_Processor {
 
 	private function jpegtran( $file ) {
 		$transformed = tempnam( '/dev/shm/', 'tran-post-' );
-		register_shutdown_function( 'unlink', $transformed );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $transformed );
 
 		$cmd = $this->_JPEGTRAN . ' -copy all -optimize -progressive -outfile ' . escapeshellarg( $transformed ) . ' ' . escapeshellarg( $file ) . ' 2>&1';
 		exec( $cmd, $o, $e );
@@ -240,7 +244,7 @@ class Image_Processor {
 
 	private function jpegoptim( $file ) {
 		$transformed = tempnam( '/dev/shm/', 'jopt-post-' );
-		register_shutdown_function( 'unlink', $transformed );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $transformed );
 		copy( $file, $transformed );
 
 		$cmd = $this->_JPEGOPTIM . ' -T0.0 --all-progressive';
@@ -323,7 +327,7 @@ class Image_Processor {
 
 	private function compress_and_send_png() {
 		$output = tempnam( '/dev/shm/', 'pre-' );
-		register_shutdown_function( 'unlink', $output );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $output );
 
 		// If the image color was originally PALETTE and it has been changed, then change it back
 		// to PALETTE, but only if PNGQUANT is disabled (otherwise the final file size is larger)
@@ -378,7 +382,7 @@ class Image_Processor {
 
 	private function compress_and_send_jpeg() {
 		$output = tempnam( '/dev/shm/', 'pre-' );
-		register_shutdown_function( 'unlink', $output );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $output );
 
 		if ( $this->quality ) {
 			$this->quality = min( max( intval( $this->quality ), 20 ), $this->_JPG_MAX_QUALITY );
@@ -420,7 +424,7 @@ class Image_Processor {
 
 	private function compress_and_send_avif() {
 		$output = tempnam( '/dev/shm/', 'pre-' );
-		register_shutdown_function( 'unlink', $output );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $output );
 
 		if ( $this->quality ) {
 			$this->quality = min( max( intval( $this->quality ), 20 ), $this->_AVIF_MAX_QUALITY );
@@ -456,7 +460,7 @@ class Image_Processor {
 
 	private function directly_compress_and_send_gif() {
 		$output = tempnam( '/dev/shm/', 'pre-' );
-		register_shutdown_function( 'unlink', $output );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $output );
 
 		// Always hardcode exif orientation, as browsers don't support it
 		$this->maybe_hardcode_exif_orientation( 'all' );
@@ -482,7 +486,7 @@ class Image_Processor {
 		}
 
 		$output = tempnam( '/dev/shm/', 'pre-' );
-		register_shutdown_function( 'unlink', $output );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $output );
 
 		$requested_quality = intval( $this->quality );
 		if ( $requested_quality ) {
