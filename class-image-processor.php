@@ -25,6 +25,10 @@ class Image_Processor {
 	private $_JPEGTRAN;
 	private $_JPEGOPTIM;
 
+	private $_C2PATOOL;
+	private $_C2PA_CERT_PATH;
+	private $_C2PA_KEY_PATH;
+
 	private $_DISABLE_IMAGE_OPTIMIZATIONS;
 	private $_ALLOW_DIMS_CHAINING;
 	private $_AVIF_ENCODING_ENABLED;
@@ -66,6 +70,7 @@ class Image_Processor {
 	private $bytes_saved = 0;
 	private $icc_profile_removed_size = 0;
 	private $processed = array();
+	private $c2pa_manifest_detected = false;
 	private $supported_formats = null;
 	private $inverted_axis = false;
 	private $lossy_compression_used = false;
@@ -96,6 +101,11 @@ class Image_Processor {
 			$this->_JPEGTRAN  = defined( 'JPEGTRAN' )  ? JPEGTRAN  : false;
 			$this->_JPEGOPTIM = defined( 'JPEGOPTIM' ) ? JPEGOPTIM : false;
 		}
+
+		// c2pa feature is only enabled when all three are set.
+		$this->_C2PATOOL       = defined( 'C2PATOOL' ) ? C2PATOOL : false;
+		$this->_C2PA_CERT_PATH = defined( 'C2PA_CERT_PATH' ) ? C2PA_CERT_PATH : false;
+		$this->_C2PA_KEY_PATH  = defined( 'C2PA_KEY_PATH' ) ? C2PA_KEY_PATH : false;
 
 		// Whether the class will process all the 'w' and 'h' query arguments or just the first one.
 		// For example, if the query args are 'w=100&h=150' then, without chaining, only the first 'w' parameter
@@ -160,7 +170,9 @@ class Image_Processor {
 
 		if ( $candidate_size < $file_size ) {
 			copy( $candidate, $file );
+			return true;
 		}
+		return false;
 	}
 
 	private function silent_unlink( $file ) {
@@ -175,8 +187,9 @@ class Image_Processor {
 		exec( $cmd, $o, $e );
 
 		if ( $e === 0 ) {
-			$this->replace_file_if_smaller( $file, $transformed );
+			return $this->replace_file_if_smaller( $file, $transformed );
 		}
+		return false;
 	}
 
 	private function optipng( $file, $flags = '' ) {
@@ -190,8 +203,9 @@ class Image_Processor {
 		exec( $cmd, $o, $e );
 
 		if ( $e === 0 ){
-			$this->replace_file_if_smaller( $file, $transformed );
+			return $this->replace_file_if_smaller( $file, $transformed );
 		}
+		return false;
 	}
 
 	private function pngquant( $file, $flags = '' ) {
@@ -204,8 +218,9 @@ class Image_Processor {
 		exec( $cmd, $o, $e );
 
 		if ( $e === 0 ){
-			$this->replace_file_if_smaller( $file, $transformed );
+			return $this->replace_file_if_smaller( $file, $transformed );
 		}
+		return false;
 	}
 
 	private function jpegtran( $file ) {
@@ -216,8 +231,9 @@ class Image_Processor {
 		exec( $cmd, $o, $e );
 
 		if ( $e === 0 ) {
-			$this->replace_file_if_smaller( $file, $transformed );
+			return $this->replace_file_if_smaller( $file, $transformed );
 		}
+		return false;
 	}
 
 	private function get_supported_formats() {
@@ -252,8 +268,148 @@ class Image_Processor {
 		exec( $cmd, $o, $e );
 
 		if ( $e === 0 ) {
-			$this->replace_file_if_smaller( $file, $transformed );
+			return $this->replace_file_if_smaller( $file, $transformed );
 		}
+		return false;
+	}
+
+	private function c2pa_signing_enabled() {
+		return $this->_C2PATOOL && $this->_C2PA_CERT_PATH && $this->_C2PA_KEY_PATH;
+	}
+
+	private function should_sign_c2pa() {
+		return $this->c2pa_signing_enabled() && $this->c2pa_manifest_detected;
+	}
+
+	private function detect_c2pa_manifest() {
+		// Embedded manifest stores only
+		// JPEG, AVIF and GIF use cheap byte scans, false positives possible
+		switch ( $this->image_format ) {
+			case 'jpg':
+			case 'jpeg':
+			case 'avif':
+				return false !== strpos( $this->image_data, 'c2pa' );
+
+			case 'png':
+				return in_array( 'caBX', $this->get_png_chunks(), true );
+
+			case 'webp':
+				return in_array( 'C2PA', $this->get_webp_chunks(), true );
+
+			case 'gif':
+				return false !== strpos( $this->image_data, 'C2PA_GIF' );
+		}
+
+		return false;
+	}
+
+	private function get_png_chunks() {
+		$chunks = array();
+		$len = strlen( $this->image_data );
+		// Skip the 8-byte signature, then walk the length/type/data/crc chunks
+		for ( $offset = 8; $offset + 8 <= $len; ) {
+			$chunk_size = unpack( 'Nsize', substr( $this->image_data, $offset, 4 ) )['size'];
+			$chunks[] = substr( $this->image_data, $offset + 4, 4 );
+			$offset += $chunk_size + 12;
+		}
+
+		return $chunks;
+	}
+
+
+	private function get_c2pa_actions() {
+		$action_map = array(
+			'crop'            => 'c2pa.cropped',
+			'crop_offset'     => 'c2pa.cropped',
+			'unletterbox'     => 'c2pa.cropped',
+			'resize_and_crop' => 'c2pa.resized',
+			'fit_in_box'      => 'c2pa.resized.proportional',
+			'set_width'       => 'c2pa.resized.proportional',
+			'set_height'      => 'c2pa.resized.proportional',
+			'letterbox'       => 'c2pa.resized',
+			'brightness'      => 'c2pa.adjustedColor',
+			'contrast'        => 'c2pa.adjustedColor',
+			'colorize'        => 'c2pa.adjustedColor',
+			'smooth'          => 'c2pa.filtered',
+		);
+
+		$action_names = array();
+		foreach ( $this->processed as $function_name ) {
+			if ( isset( $action_map[ $function_name ] ) ) {
+				$action_names[] = $action_map[ $function_name ];
+			} else if ( 0 === strpos( $function_name, 'filter_' ) ) {
+				$action_names[] = 'c2pa.filtered';
+			} else {
+				$action_names[] = 'c2pa.edited';
+			}
+		}
+
+		// Signed outputs are always re-encoded, even when no transformation was requested
+		$action_names[] = 'c2pa.transcoded';
+
+		$actions = array();
+		foreach ( array_unique( $action_names ) as $action ) {
+			$actions[] = array( 'action' => $action );
+		}
+
+		return $actions;
+	}
+
+	private function maybe_sign_c2pa( $file, $format ) {
+		if ( ! $this->should_sign_c2pa() ) {
+			return;
+		}
+
+		// c2patool relies on file extensions to determine formats
+		$base_parent = tempnam( '/dev/shm/', 'c2pa-parent-' );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $base_parent );
+		$parent = $base_parent . '.' . $this->image_format;
+		symlink( $base_parent, $parent );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $parent );
+		file_put_contents( $parent, $this->image_data );
+
+		// Detection false positives get signed as well, with the manifest-less
+		// input recorded as the parent ingredient
+		$manifest_file = tempnam( '/dev/shm/', 'c2pa-manifest-' );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $manifest_file );
+		file_put_contents( $manifest_file, json_encode( array(
+			'claim_generator_info' => array( array( 'name' => 'Photon' ) ),
+			'alg'             => defined( 'C2PA_SIGN_ALG' ) ? C2PA_SIGN_ALG : 'es256',
+			'sign_cert'       => $this->_C2PA_CERT_PATH,
+			'private_key'     => $this->_C2PA_KEY_PATH,
+			'assertions'      => array(
+				array(
+					'label' => 'c2pa.actions',
+					'data'  => array( 'actions' => $this->get_c2pa_actions() ),
+				),
+			),
+		) ) );
+
+		$source = $file . '.' . $format;
+		$signed = $file . '-signed.' . $format;
+		register_shutdown_function( array( $this, 'silent_unlink' ), $source );
+		register_shutdown_function( array( $this, 'silent_unlink' ), $signed );
+		symlink( $file, $source );
+
+		$cmd = $this->_C2PATOOL . ' ' . escapeshellarg( $source ) .
+			' -m ' . escapeshellarg( $manifest_file ) .
+			' -p ' . escapeshellarg( $parent ) .
+			' -f -o ' . escapeshellarg( $signed ) . ' 2>&1';
+		exec( $cmd, $o, $e );
+
+		clearstatcache();
+		if ( 0 !== $e || ! file_exists( $signed ) || ! filesize( $signed ) ) {
+			do_action( 'bump_stats', 'c2pa_sign_fail' );
+			if ( function_exists( 'httpdie' ) ) {
+				httpdie( '500 Internal Server Error', 'Unable to process the image.' );
+			} else {
+				header( 'HTTP/1.1 500 Internal Server Error' );
+				die( 'Unable to process the image.' );
+			}
+		}
+
+		rename( $signed, $file );
+		do_action( 'bump_stats', 'c2pa_signed' );
 	}
 
 	private function get_orientation() {
@@ -354,19 +510,25 @@ class Image_Processor {
 			$this->image->forcereencode();
 		}
 		$this->image->setimageformat( 'PNG' );
+		$file_modified = $this->image->blobrequiresreencoding();
 		$this->image->writeimage( $output );
 
 		$o_size = filesize( $output );
 
 		if ( $this->_PNGQUANT ) {
-			$this->pngquant( $output, "--speed 5 --quality={$this->quality}-100" );
+			$file_modified = $this->pngquant( $output, "--speed 5 --quality={$this->quality}-100" ) || $file_modified;
 			if ( $this->_OPTIPNG ) {
-				$this->optipng( $output, '-o1' );
+				$file_modified = $this->optipng( $output, '-o1' ) || $file_modified;
 			}
 		} else if ( $this->_PNGCRUSH ) {
-			$this->pngcrush( $output );
+			$file_modified = $this->pngcrush( $output ) || $file_modified;
 		} else if ( $this->_OPTIPNG )  {
-			$this->optipng( $output );
+			$file_modified = $this->optipng( $output ) || $file_modified;
+		}
+
+		// Untouched files retain their original manifests
+		if ( $file_modified ) {
+			$this->maybe_sign_c2pa( $output, 'png' );
 		}
 
 		if ( $this->send_bytes_saved ) {
@@ -402,13 +564,19 @@ class Image_Processor {
 		if ( $this->quality_explicitly_set ) {
 			$this->image->forcereencode();
 		}
+		$file_modified = $this->image->blobrequiresreencoding();
 		$this->image->writeimage( $output );
 
 		$o_size = filesize( $output );
 		if ( $this->_JPEGOPTIM ) {
-			$this->jpegoptim( $output );
+			$file_modified = $this->jpegoptim( $output ) || $file_modified;
 		} else if ( $this->_JPEGTRAN ) {
-			$this->jpegtran( $output );
+			$file_modified = $this->jpegtran( $output ) || $file_modified;
+		}
+
+		// Untouched files retain their original manifests
+		if ( $file_modified ) {
+			$this->maybe_sign_c2pa( $output, 'jpeg' );
 		}
 
 		if ( $this->send_bytes_saved ) {
@@ -447,7 +615,13 @@ class Image_Processor {
 		} else {
 			$this->lossy_compression_used = true;
 		}
+		$file_modified = $this->image->blobrequiresreencoding();
 		$this->image->writeimage( $output );
+
+		// Untouched files retain their original manifests
+		if ( $file_modified ) {
+			$this->maybe_sign_c2pa( $output, 'avif' );
+		}
 
 		$o_size            = strlen( $this->image_data );
 		$n_size            = filesize( $output );
@@ -466,7 +640,13 @@ class Image_Processor {
 		$this->maybe_hardcode_exif_orientation( 'all' );
 		$this->maybe_strip_metadata();
 		$this->image->setimageformat( 'GIF' );
+		$file_modified = $this->image->blobrequiresreencoding();
 		$this->image->writeimage( $output );
+
+		// Untouched files retain their original manifests
+		if ( $file_modified ) {
+			$this->maybe_sign_c2pa( $output, 'gif' );
+		}
 
 		$this->mime_type = 'image/gif';
 		$this->send_headers( filesize( $output ) );
@@ -517,11 +697,17 @@ class Image_Processor {
 			$this->image->setimageoption( 'WEBP', 'minimize_size', 'true' );
 		}
 
+		$file_modified = $this->image->blobrequiresreencoding();
 		try {
 			$this->image->writeimage( $output );
 		} catch ( Exception $e ) {
 			do_action( 'bump_stats', 'direct_webp_write_fail' );
 			return false;
+		}
+
+		// Untouched files retain their original manifests
+		if ( $file_modified ) {
+			$this->maybe_sign_c2pa( $output, 'webp' );
 		}
 
 		$o_size            = strlen( $this->image_data );
@@ -536,7 +722,10 @@ class Image_Processor {
 	}
 
 	private function process_and_send_gif() {
-		unset( $this->image_data );
+		// The original data is still needed as the c2pa parent file
+		if ( ! $this->should_sign_c2pa() ) {
+			unset( $this->image_data );
+		}
 
 		if ( ! $this->image->process_image_functions( $this->_UPSCALE_MAX_PIXELS_GIF ) ) {
 			if ( function_exists( 'imageresize_graceful_fail' ) ) {
@@ -552,6 +741,18 @@ class Image_Processor {
 		// The GIF class does it's own accounting for what processing functions
 		// were successful in it and the Image_Effect class. So we use it's array.
 		$this->processed = $this->image->get_processed();
+
+		if ( $this->should_sign_c2pa() ) {
+			$output = tempnam( '/dev/shm/', 'pre-' );
+			register_shutdown_function( array( $this, 'silent_unlink' ), $output );
+			file_put_contents( $output, $this->image->get_image_blob() );
+
+			$this->maybe_sign_c2pa( $output, 'gif' );
+
+			$this->send_headers( filesize( $output ) );
+			readfile( $output );
+			return;
+		}
 
 		$this->send_headers();
 		echo $this->image->get_image_blob();
@@ -749,6 +950,11 @@ class Image_Processor {
 				$this->inverted_axis = true;
 			}
 		}
+
+		if ( $this->c2pa_signing_enabled() ) {
+			$this->c2pa_manifest_detected = $this->detect_c2pa_manifest();
+		}
+
 		return true;
 	}
 

@@ -131,6 +131,25 @@ abstract class PhotonBaseTestcase extends PHPUnit\Framework\TestCase {
 	 * @param int    $num_appended_bytes Number of bytes artificially appended to the end of the image
 	 * @param string $prepended_code Custom code to be included with `php -B`
 	 */
+	protected function skip_unless_c2patool_available() {
+		if ( empty( shell_exec( 'command -v c2patool' ) ) ) {
+			$this->markTestSkipped( 'c2patool is not in PATH' );
+		}
+	}
+
+	// Returns the decoded c2pa manifest store, or null when the data carries no manifest
+	protected function read_manifest( $image_data ) {
+		$file = tempnam( sys_get_temp_dir(), 'c2pa-out-' );
+		register_shutdown_function( 'unlink', $file );
+		file_put_contents( $file, $image_data );
+
+		exec( 'c2patool ' . escapeshellarg( $file ) . ' 2>/dev/null', $o, $e );
+		if ( 0 !== $e ) {
+			return null;
+		}
+		return json_decode( implode( "\n", $o ), true );
+	}
+
 	protected function get_blogs_php_image( $file, $params = array(), $headers = array(), $extra_php_arguments = array(), $num_appended_bytes = 0, $prepended_code = '' ) {
 		if ( empty( $params ) ) {
 			// Serve original file if no operations are defined
@@ -159,6 +178,8 @@ abstract class PhotonBaseTestcase extends PHPUnit\Framework\TestCase {
 				'global $num_appended_bytes; $num_appended_bytes = ' . (int) $num_appended_bytes . ';' .
 				"require_once '" . __DIR__ . '/testing-hooks.php' . "';" .
 				"\$_SERVER['REQUEST_URI'] = '" . "/example.com/$file" . "';" .
+				"define( 'C2PA_CERT_PATH', '" . __DIR__ . '/data/c2pa-test-cert.pem' . "' );" .
+				"define( 'C2PA_KEY_PATH', '" . __DIR__ . '/data/c2pa-test-key.pem' . "' );" .
 				$extra_headers .
 				'$_GET=' . $get_str . ';' .
 				$prepended_code

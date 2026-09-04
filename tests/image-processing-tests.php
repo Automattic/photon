@@ -876,4 +876,69 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$this->assertStringContainsString( $digital_source_type, $data );
 		$this->assertStringNotContainsString( $strippable_xmp, $data );
 	}
+
+	public function dataC2paImageIsResignedWithActions() {
+		return array(
+			'jpeg' => array( 'c2pa-test-input.jpg' ),
+			'png'  => array( 'c2pa-test-input.png' ),
+			'webp' => array( 'c2pa-test-input.webp' ),
+			'gif'  => array( 'c2pa-test-input.gif' ),
+			'avif' => array( 'c2pa-test-input.avif' ),
+			'webp output' => array( 'c2pa-test-input.jpg', array( 'ACCEPT' => 'image/webp' ) ),
+			'avif output' => array( 'c2pa-test-input.jpg', array( 'ACCEPT' => 'image/avif' ), 'define( "AVIF_ENCODING_ENABLED", true );' ),
+		);
+	}
+
+	/**
+	 * An input carrying a c2pa manifest must be re-signed after processing,
+	 * with the applied transformations recorded as actions.
+	 *
+	 * @dataProvider dataC2paImageIsResignedWithActions
+	 */
+	public function testC2paImageIsResignedWithActions( $image, $headers = array(), $prepended_code = '' ) {
+		$this->skip_unless_c2patool_available();
+
+		$data = $this->get_blogs_php_image( $image, array( 'w' => '32' ), $headers, array(), 0, $prepended_code );
+
+		$manifest_store = $this->read_manifest( $data );
+		$this->assertNotNull( $manifest_store );
+
+		$manifest = $manifest_store['manifests'][ $manifest_store['active_manifest'] ];
+		$this->assertEquals( 'Photon', $manifest['claim_generator_info'][0]['name'] );
+
+		$actions = array();
+		foreach ( $manifest['assertions'] as $assertion ) {
+			if ( 0 === strpos( $assertion['label'], 'c2pa.actions' ) ) {
+				$actions = array_column( $assertion['data']['actions'], 'action' );
+			}
+		}
+		$this->assertContains( 'c2pa.resized.proportional', $actions );
+		$this->assertContains( 'c2pa.transcoded', $actions );
+
+		$relationships = array_column( $manifest['ingredients'] ?? array(), 'relationship' );
+		$this->assertContains( 'parentOf', $relationships );
+	}
+
+	public function dataNonC2paImageIsNotSigned() {
+		return array(
+			'jpeg' => array( 'ai-generated.jpg' ),
+			'png'  => array( 'ai-generated.png' ),
+			'webp' => array( 'c2paless.webp' ),
+			'gif'  => array( 'anim.gif' ),
+			'avif' => array( 'c2paless.avif' ),
+		);
+	}
+
+	/**
+	 * An input without a c2pa manifest must not gain one during processing.
+	 *
+	 * @dataProvider dataNonC2paImageIsNotSigned
+	 */
+	public function testNonC2paImageIsNotSigned( $image ) {
+		$this->skip_unless_c2patool_available();
+
+		$data = $this->get_blogs_php_image( $image, array( 'w' => '32' ) );
+
+		$this->assertNull( $this->read_manifest( $data ) );
+	}
 }

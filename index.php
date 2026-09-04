@@ -130,6 +130,15 @@ if ( ! defined( 'JPEGOPTIM' ) ) {
 	}
 }
 
+// C2PA re-signing also requires C2PA_CERT_PATH and C2PA_KEY_PATH to be defined
+if ( ! defined( 'C2PATOOL' ) ) {
+	if ( file_exists( '/usr/local/bin/c2patool' ) ) {
+		define( 'C2PATOOL', '/usr/local/bin/c2patool' );
+	} else {
+		define( 'C2PATOOL', false );
+	}
+}
+
 require dirname( __FILE__ ) . '/class-image-processor.php';
 
 function httpdie( $code = '404 Not Found', $message = 'Error: 404 Not Found' ) {
