@@ -941,4 +941,82 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 
 		$this->assertNull( $this->read_manifest( $data ) );
 	}
+
+	public function dataC2paOutputConformsToRubric() {
+		$operations = array(
+			'resized.proportional' => array(
+				array( 'w' => '32' ),
+				array( 'c2pa.opened' => false, 'c2pa.resized.proportional' => false, 'c2pa.transcoded' => false ),
+			),
+			'cropped'              => array(
+				array( 'crop' => '10,10,50,50' ),
+				array( 'c2pa.opened' => false, 'c2pa.cropped' => true, 'c2pa.transcoded' => false ),
+			),
+			'resized'              => array(
+				array( 'resize' => '32,32' ),
+				array( 'c2pa.opened' => false, 'c2pa.resized' => true, 'c2pa.transcoded' => false ),
+			),
+			'adjustedColor'        => array(
+				array( 'brightness' => '20' ),
+				array( 'c2pa.opened' => false, 'c2pa.adjustedColor' => true, 'c2pa.transcoded' => false ),
+			),
+			'filtered'             => array(
+				array( 'filter' => 'grayscale' ),
+				array( 'c2pa.opened' => false, 'c2pa.filtered' => true, 'c2pa.transcoded' => false ),
+			),
+			'transcoded only'      => array(
+				array( 'quality' => '50' ),
+				array( 'c2pa.opened' => false, 'c2pa.transcoded' => false ),
+			),
+			'combined'             => array(
+				array( 'crop' => '10,10,50,50', 'w' => '16', 'brightness' => '20' ),
+				array(
+					'c2pa.opened'               => false,
+					'c2pa.cropped'              => true,
+					'c2pa.resized.proportional' => false,
+					'c2pa.adjustedColor'        => true,
+					'c2pa.transcoded'           => false,
+				),
+			),
+		);
+
+		$cases = array();
+		foreach ( $operations as $op_name => list( $params, $expected_actions ) ) {
+			$cases[ $op_name ] = array( 'c2pa-test-input.jpg', $params, $expected_actions );
+		}
+		return $cases;
+	}
+
+	/**
+	 * Limited checks to ensure generated manifests adhere to C2PA spec 2.4 rubric
+	 *
+	 * @dataProvider dataC2paOutputConformsToRubric
+	 */
+	public function testC2paOutputConformsToRubric( $image, $params, $expected_actions ) {
+		$this->skip_unless_c2patool_available();
+
+		$data = $this->get_blogs_php_image( $image, $params );
+		$crjson = $this->read_crjson( $data );
+		$this->assertNotNull( $crjson, 'Output carries no C2PA manifest' );
+
+		$manifest = $crjson['manifests'][0];
+		$claim = $manifest['claim.v2'];
+
+		$this->assertNotEmpty( $claim['claim_generator_info']['specVersion'] ?? null );
+
+		$created_urls = array_column( $claim['created_assertions'] ?? array(), 'url' );
+		$this->assertContains( 'self#jumbf=c2pa.assertions/c2pa.actions.v2', $created_urls );
+		$actions = $manifest['assertions']['c2pa.actions.v2'] ?? array();
+		// Opened first
+		$this->assertSame( 'c2pa.opened', $actions['actions'][0]['action'] ?? null );
+
+		$this->assertTrue( $actions['allActionsIncluded'] ?? null );
+
+		// Ensure digitalSourceType is present when expected
+		$has_digital_source = array();
+		foreach ( $actions['actions'] as $action ) {
+			$has_digital_source[ $action['action'] ] = isset( $action['digitalSourceType'] );
+		}
+		$this->assertSame( $expected_actions, $has_digital_source );
+	}
 }

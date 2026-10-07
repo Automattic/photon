@@ -150,6 +150,20 @@ abstract class PhotonBaseTestcase extends PHPUnit\Framework\TestCase {
 		return json_decode( implode( "\n", $o ), true );
 	}
 
+	// Returns the decoded crJSON manifest store (the format the C2PA conformance
+	// rubrics evaluate), or null when the data carries no manifest
+	protected function read_crjson( $image_data ) {
+		$file = tempnam( sys_get_temp_dir(), 'c2pa-out-' );
+		register_shutdown_function( 'unlink', $file );
+		file_put_contents( $file, $image_data );
+
+		exec( 'c2patool ' . escapeshellarg( $file ) . ' --crjson 2>/dev/null', $output, $error_code );
+		if ( 0 !== $error_code ) {
+			return null;
+		}
+		return json_decode( implode( "\n", $output ), true );
+	}
+
 	protected function get_blogs_php_image( $file, $params = array(), $headers = array(), $extra_php_arguments = array(), $num_appended_bytes = 0, $prepended_code = '' ) {
 		if ( empty( $params ) ) {
 			// Serve original file if no operations are defined
@@ -166,6 +180,12 @@ abstract class PhotonBaseTestcase extends PHPUnit\Framework\TestCase {
 			$extra_headers .= '$_SERVER[' . var_export( $key, true ) . ']=' . var_export( $value, true ) . ';';
 		}
 
+		$c2patool_define = '';
+		$c2patool = trim( (string) shell_exec( 'command -v c2patool' ) );
+		if ( '' !== $c2patool ) {
+			$c2patool_define = 'define( "C2PATOOL", ' . var_export( $c2patool, true ) . ' );';
+		}
+
 		$php_command = getenv( 'PHOTON_TESTS_PHP_COMMAND' );
 		if ( false === $php_command ) {
 			$php_command = 'php';
@@ -180,6 +200,7 @@ abstract class PhotonBaseTestcase extends PHPUnit\Framework\TestCase {
 				"\$_SERVER['REQUEST_URI'] = '" . "/example.com/$file" . "';" .
 				"define( 'C2PA_CERT_PATH', '" . __DIR__ . '/data/c2pa-test-cert.pem' . "' );" .
 				"define( 'C2PA_KEY_PATH', '" . __DIR__ . '/data/c2pa-test-key.pem' . "' );" .
+				$c2patool_define .
 				$extra_headers .
 				'$_GET=' . $get_str . ';' .
 				$prepended_code

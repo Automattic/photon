@@ -347,9 +347,35 @@ class Image_Processor {
 		// Signed outputs are always re-encoded, even when no transformation was requested
 		$action_names[] = 'c2pa.transcoded';
 
+		// Exhaustive list of actions that don't need to declare a digitalSourceType
+		$action_requires_digital_source = array(
+			// Inception
+			'c2pa.created'              => false,
+			'c2pa.opened'               => false,
+			// Non-editorial
+			'c2pa.converted'            => false,
+			'c2pa.published'            => false,
+			'c2pa.repackaged'           => false,
+			'c2pa.transcoded'           => false,
+			'c2pa.resized.proportional' => false,
+			'c2pa.enhanced'             => false,
+			'c2pa.edited.metadata'      => false,
+			'c2pa.watermarked'          => false,
+			'c2pa.watermarked.bound'    => false,
+			'c2pa.watermarked.unbound'  => false,
+			'c2pa.redacted'             => false,
+			// Perceptible, but exempted by the Conformance Program
+			'c2pa.placed'               => false,
+		);
+
 		$actions = array();
 		foreach ( array_unique( $action_names ) as $action ) {
-			$actions[] = array( 'action' => $action );
+			$entry = array( 'action' => $action );
+			if ( $action_requires_digital_source[ $action ] ?? true ) {
+				// IPTC term for non-AI algorithmic processing
+				$entry['digitalSourceType'] = 'http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicallyEnhanced';
+			}
+			$actions[] = $entry;
 		}
 
 		return $actions;
@@ -372,18 +398,26 @@ class Image_Processor {
 		// input recorded as the parent ingredient
 		$manifest_file = tempnam( '/dev/shm/', 'c2pa-manifest-' );
 		register_shutdown_function( array( $this, 'silent_unlink' ), $manifest_file );
-		file_put_contents( $manifest_file, json_encode( array(
-			'claim_generator_info' => array( array( 'name' => 'Photon' ) ),
+		$manifest = array(
+			'claim_generator_info' => array( array( 'name' => 'Photon', 'specVersion' => '2.4.0' ) ),
 			'alg'             => defined( 'C2PA_SIGN_ALG' ) ? C2PA_SIGN_ALG : 'es256',
 			'sign_cert'       => $this->_C2PA_CERT_PATH,
 			'private_key'     => $this->_C2PA_KEY_PATH,
 			'assertions'      => array(
 				array(
-					'label' => 'c2pa.actions',
-					'data'  => array( 'actions' => $this->get_c2pa_actions() ),
+					'label'   => 'c2pa.actions',
+					'created' => true,
+					'data'    => array(
+						'allActionsIncluded' => true,
+						'actions'            => $this->get_c2pa_actions(),
+					),
 				),
 			),
-		) ) );
+		);
+		if ( defined( 'C2PA_TSA_URL' ) && C2PA_TSA_URL ) {
+			$manifest['ta_url'] = C2PA_TSA_URL;
+		}
+		file_put_contents( $manifest_file, json_encode( $manifest ) );
 
 		$source = $file . '.' . $format;
 		$signed = $file . '-signed.' . $format;

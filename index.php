@@ -130,7 +130,8 @@ if ( ! defined( 'JPEGOPTIM' ) ) {
 	}
 }
 
-// C2PA re-signing also requires C2PA_CERT_PATH and C2PA_KEY_PATH to be defined
+// C2PA re-signing also requires C2PA_CERT_PATH and C2PA_KEY_PATH to be defined.
+// Optional: C2PA_SIGN_ALG (default es256), C2PA_TSA_URL (RFC 3161 time-stamp authority)
 if ( ! defined( 'C2PATOOL' ) ) {
 	if ( file_exists( '/usr/local/bin/c2patool' ) ) {
 		define( 'C2PATOOL', '/usr/local/bin/c2patool' );
