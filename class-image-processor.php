@@ -428,6 +428,7 @@ class Image_Processor {
 		$cmd = $this->_C2PATOOL . ' ' . escapeshellarg( $source ) .
 			' -m ' . escapeshellarg( $manifest_file ) .
 			' -p ' . escapeshellarg( $parent ) .
+			' --settings ' . escapeshellarg( __DIR__ . '/c2pa-settings.json' ) .
 			' -f -o ' . escapeshellarg( $signed ) . ' 2>&1';
 		exec( $cmd, $o, $e );
 

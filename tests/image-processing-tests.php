@@ -919,6 +919,26 @@ class WP_Image_Processing_UnitTestCase extends PhotonBaseTestCase {
 		$this->assertContains( 'parentOf', $relationships );
 	}
 
+	/**
+	 * Re-signed manifests must not embed thumbnails of their own. An ingredient
+	 * may still reference a thumbnail already present in the parent manifest.
+	 */
+	public function testC2paManifestHasNoThumbnails() {
+		$this->skip_unless_c2patool_available();
+
+		$data = $this->get_blogs_php_image( 'c2pa-test-input.jpg', array( 'w' => '32' ) );
+
+		$manifest_store = $this->read_manifest( $data );
+		$this->assertNotNull( $manifest_store );
+
+		$active   = $manifest_store['active_manifest'];
+		$manifest = $manifest_store['manifests'][ $active ];
+		$this->assertArrayNotHasKey( 'thumbnail', $manifest );
+		foreach ( $manifest['ingredients'] ?? array() as $ingredient ) {
+			$this->assertStringNotContainsString( $active, $ingredient['thumbnail']['identifier'] ?? '' );
+		}
+	}
+
 	public function dataNonC2paImageIsNotSigned() {
 		return array(
 			'jpeg' => array( 'ai-generated.jpg' ),
