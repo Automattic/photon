@@ -897,7 +897,8 @@ class Image_Processor {
 				( ord( $this->image_data[ $offset + 5 ] ) << 8 ) |
 				( ord( $this->image_data[ $offset + 6 ] ) << 16 ) |
 				( ord( $this->image_data[ $offset + 7 ] ) << 24 );
-			$offset += $chunk_size + 8;
+			// RIFF chunks are padded to an even size
+			$offset += $chunk_size + ( $chunk_size & 1 ) + 8;
 		}
 
 		return $chunks;
